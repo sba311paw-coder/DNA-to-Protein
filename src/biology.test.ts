@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import {
+  AMINO_ACID_PKA_TABLE,
   CODON_TABLE,
+  MUTATION_QUIZ_CHALLENGES,
+  calculateGcContent,
+  calculatePurinePyrimidineStats,
   compareMutation,
   formatProteinThree,
+  generateRandomMutationChallenge,
+  getBasePairHydrogenBonds,
+  getRnaAnticodon,
+  matchesCodonFilter,
   translateDna,
   validateDnaStrand,
 } from './biology.ts';
@@ -174,6 +182,97 @@ const tests: TestCase[] = [
       const validLowerSpaces = validateDnaStrand('  atg gcc taa  ');
       assert.equal(validLowerSpaces.valid, true);
       assert.equal(validLowerSpaces.cleaned, 'ATGGCCTAA');
+    },
+  },
+  {
+    name: 'GC content: calculates exact G/C counts, percentages, and stability label',
+    run: () => {
+      const shortStats = calculateGcContent('ATGGCCTAA');
+      assert.equal(shortStats.gcCount, 4);
+      assert.equal(shortStats.atCount, 5);
+      assert.equal(shortStats.totalBases, 9);
+      assert.ok(Math.abs(shortStats.gcPercent - (4 / 9) * 100) < 0.001);
+      assert.equal(shortStats.stabilityLabel, 'Balanced GC');
+
+      const highGc = calculateGcContent('GGCCGGCC');
+      assert.equal(highGc.gcPercent, 100);
+      assert.equal(highGc.stabilityLabel, 'High GC');
+
+      const lowGc = calculateGcContent('AATTTAAA');
+      assert.equal(lowGc.gcPercent, 0);
+      assert.equal(lowGc.stabilityLabel, 'Low GC');
+    },
+  },
+  {
+    name: 'tRNA anticodon & H-bonds: pairs A<->U (2 H-bonds) and G<->C (3 H-bonds)',
+    run: () => {
+      assert.equal(getRnaAnticodon('AUG'), 'UAC');
+      assert.equal(getRnaAnticodon('GCC'), 'CGG');
+      assert.equal(getBasePairHydrogenBonds('A', 'U'), 2);
+      assert.equal(getBasePairHydrogenBonds('U', 'A'), 2);
+      assert.equal(getBasePairHydrogenBonds('G', 'C'), 3);
+      assert.equal(getBasePairHydrogenBonds('C', 'G'), 3);
+      assert.equal(getBasePairHydrogenBonds('A', 'G'), 0);
+    },
+  },
+  {
+    name: 'Codon search & filter: matches 1-letter, 3-letter, full name, RNA/DNA codon, and group',
+    run: () => {
+      assert.equal(matchesCodonFilter(CODON_TABLE.GAG, 'E', 'all'), true);
+      assert.equal(matchesCodonFilter(CODON_TABLE.AUG, 'E', 'all'), false);
+      assert.equal(matchesCodonFilter(CODON_TABLE.GUG, 'GTG', 'all'), true);
+      assert.equal(matchesCodonFilter(CODON_TABLE.GAG, 'glutamic', 'acidic'), true);
+      assert.equal(matchesCodonFilter(CODON_TABLE.GAG, 'glutamic', 'basic'), false);
+      assert.equal(matchesCodonFilter(CODON_TABLE.UAA, '*', 'stop'), true);
+    },
+  },
+  {
+    name: 'Purines vs. Pyrimidines & Amino Acid pKa table: accurate counts and all 20 amino acids',
+    run: () => {
+      const stats = calculatePurinePyrimidineStats('ATGGCCTAA');
+      // A: 3, G: 2 -> 5 purines; C: 2, T: 2 -> 4 pyrimidines
+      assert.equal(stats.purineCount, 5);
+      assert.equal(stats.pyrimidineCount, 4);
+      assert.equal(stats.aCount, 3);
+      assert.equal(stats.gCount, 2);
+      assert.equal(stats.cCount, 2);
+      assert.equal(stats.tCount, 2);
+      assert.equal(stats.purineWindowProfile.length, 9);
+      assert.ok(Math.abs(stats.purinePercent - (5 / 9) * 100) < 0.001);
+
+      assert.equal(AMINO_ACID_PKA_TABLE.length, 20);
+      const ionizable = AMINO_ACID_PKA_TABLE.filter((e) => e.pkaR !== null);
+      assert.equal(ionizable.length, 7);
+    },
+  },
+  {
+    name: 'Mutation Diagnosis Quiz: all curated & random cases produce valid mutation classes covering all 4 types',
+    run: () => {
+      const validClasses = new Set([
+        'silent',
+        'missense',
+        'nonsense',
+        'frameshift',
+      ]);
+      const seenClasses = new Set<string>();
+
+      for (const challenge of MUTATION_QUIZ_CHALLENGES) {
+        const cmp = compareMutation(challenge.dna, challenge.operation);
+        assert.ok(
+          validClasses.has(cmp.classification),
+          `Unexpected class ${cmp.classification} for ${challenge.id}`,
+        );
+        seenClasses.add(cmp.classification);
+      }
+
+      assert.equal(seenClasses.size, 4);
+
+      for (let i = 0; i < 12; i += 1) {
+        const rnd = generateRandomMutationChallenge('mq-1');
+        assert.notEqual(rnd.id, 'mq-1');
+        const cmp = compareMutation(rnd.dna, rnd.operation);
+        assert.ok(validClasses.has(cmp.classification));
+      }
     },
   },
 ];

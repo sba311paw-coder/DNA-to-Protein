@@ -226,6 +226,35 @@ export const CODON_TABLE: Readonly<Record<string, CodonEntry>> = Object.freeze({
   GGG: makeEntry('GGG', 'Gly', 'G', 'Glycine', 'nonpolar'),
 });
 
+/**
+ * Check whether a codon entry matches a text query (codon, DNA triplet, amino acid name,
+ * 3-letter code, exact 1-letter code, or group) and an optional chemical-group filter.
+ */
+export function matchesCodonFilter(
+  entry: CodonEntry,
+  rawQuery: string,
+  groupFilter: AminoAcidGroup | 'all' = 'all',
+): boolean {
+  if (groupFilter !== 'all' && entry.group !== groupFilter) {
+    return false;
+  }
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return true;
+
+  // Single-character search matches exact 1-letter amino acid code (e.g. "M", "E", "V", "*")
+  if (q.length === 1) {
+    return entry.one.toLowerCase() === q;
+  }
+
+  // Allow DNA triplets (T -> U) as well as RNA codons
+  const rnaQuery = q.toUpperCase().replace(/T/g, 'U');
+  if (entry.codon.includes(rnaQuery)) return true;
+  if (entry.three.toLowerCase().includes(q)) return true;
+  if (entry.name.toLowerCase().includes(q)) return true;
+  if (entry.group.toLowerCase().includes(q)) return true;
+  return false;
+}
+
 const TEMPLATE_COMPLEMENT: Record<DnaBase, DnaBase> = {
   A: 'T',
   T: 'A',
@@ -289,6 +318,171 @@ export function getTemplateStrand(codingDna: string): string {
  */
 export function transcribeDna(codingDna: string): string {
   return codingDna.replace(/T/g, 'U');
+}
+
+const RNA_BASE_COMPLEMENT: Readonly<Record<string, RnaBase>> = {
+  A: 'U',
+  U: 'A',
+  C: 'G',
+  G: 'C',
+};
+
+/**
+ * Return the complementary tRNA anticodon (oriented 3' -> 5' to align under a 5' -> 3' mRNA codon).
+ */
+export function getRnaAnticodon(mrnaCodon: string): string {
+  const upper = mrnaCodon.toUpperCase();
+  let out = '';
+  for (let i = 0; i < upper.length; i++) {
+    out += RNA_BASE_COMPLEMENT[upper[i]] ?? '?';
+  }
+  return out;
+}
+
+/**
+ * Return the number of Watson-Crick hydrogen bonds between two RNA bases (2 for A-U, 3 for G-C, 0 if mismatched).
+ */
+export function getBasePairHydrogenBonds(baseA: string, baseB: string): 0 | 2 | 3 {
+  const a = baseA.toUpperCase();
+  const b = baseB.toUpperCase();
+  if ((a === 'A' && b === 'U') || (a === 'U' && b === 'A')) return 2;
+  if ((a === 'G' && b === 'C') || (a === 'C' && b === 'G')) return 3;
+  return 0;
+}
+
+export interface GcContentStats {
+  gcCount: number;
+  atCount: number;
+  totalBases: number;
+  gcPercent: number;
+  atPercent: number;
+  stabilityLabel: 'Low GC' | 'Balanced GC' | 'High GC';
+  bondNote: string;
+}
+
+/**
+ * Calculate GC content percentage and base counts for a DNA (or RNA) strand.
+ * G-C pairs form 3 hydrogen bonds vs. 2 for A-T pairs, increasing duplex thermal stability.
+ */
+export function calculateGcContent(sequence: string): GcContentStats {
+  const cleaned = sequence.replace(/\s+/g, '').toUpperCase();
+  let gcCount = 0;
+  let atCount = 0;
+
+  for (let i = 0; i < cleaned.length; i++) {
+    const base = cleaned[i];
+    if (base === 'G' || base === 'C') {
+      gcCount += 1;
+    } else if (base === 'A' || base === 'T' || base === 'U') {
+      atCount += 1;
+    }
+  }
+
+  const totalBases = gcCount + atCount;
+  const gcPercent = totalBases > 0 ? (gcCount / totalBases) * 100 : 0;
+  const atPercent = totalBases > 0 ? (atCount / totalBases) * 100 : 0;
+
+  const stabilityLabel: GcContentStats['stabilityLabel'] =
+    gcPercent < 40 ? 'Low GC' : gcPercent > 60 ? 'High GC' : 'Balanced GC';
+
+  const bondNote =
+    stabilityLabel === 'High GC'
+      ? 'Higher thermal stability — G–C pairs share 3 hydrogen bonds (A–T pairs share 2).'
+      : stabilityLabel === 'Low GC'
+        ? 'Lower melting temperature — more A–T pairs (2 hydrogen bonds each vs. 3 for G–C).'
+        : 'Balanced bond stability — G–C pairs form 3 hydrogen bonds; A–T pairs form 2.';
+
+  return {
+    gcCount,
+    atCount,
+    totalBases,
+    gcPercent,
+    atPercent,
+    stabilityLabel,
+    bondNote,
+  };
+}
+
+export interface PurinePyrimidineStats {
+  aCount: number;
+  gCount: number;
+  cCount: number;
+  tCount: number;
+  purineCount: number; // A + G (double-ring)
+  pyrimidineCount: number; // C + T/U (single-ring)
+  totalBases: number;
+  purinePercent: number;
+  pyrimidinePercent: number;
+  /** Per-position base flag (true = purine A/G, false = pyrimidine C/T) */
+  baseIsPurine: boolean[];
+  /** Sliding-window purine % (0–100) along the 5'->3' strand for sparkline plotting */
+  purineWindowProfile: number[];
+}
+
+/**
+ * Compare double-ring purines (A + G) vs. single-ring pyrimidines (C + T/U)
+ * along a DNA or RNA strand and compute a local sliding-window sparkline profile.
+ */
+export function calculatePurinePyrimidineStats(
+  sequence: string,
+): PurinePyrimidineStats {
+  const cleaned = sequence.replace(/\s+/g, '').toUpperCase();
+  let aCount = 0;
+  let gCount = 0;
+  let cCount = 0;
+  let tCount = 0;
+  const baseIsPurine: boolean[] = [];
+
+  for (let i = 0; i < cleaned.length; i++) {
+    const base = cleaned[i];
+    if (base === 'A') {
+      aCount += 1;
+      baseIsPurine.push(true);
+    } else if (base === 'G') {
+      gCount += 1;
+      baseIsPurine.push(true);
+    } else if (base === 'C') {
+      cCount += 1;
+      baseIsPurine.push(false);
+    } else if (base === 'T' || base === 'U') {
+      tCount += 1;
+      baseIsPurine.push(false);
+    }
+  }
+
+  const purineCount = aCount + gCount;
+  const pyrimidineCount = cCount + tCount;
+  const totalBases = purineCount + pyrimidineCount;
+  const purinePercent = totalBases > 0 ? (purineCount / totalBases) * 100 : 0;
+  const pyrimidinePercent =
+    totalBases > 0 ? (pyrimidineCount / totalBases) * 100 : 0;
+
+  // Local 3-base sliding window (centered) for smooth 5'->3' purine sparkline
+  const purineWindowProfile: number[] = [];
+  for (let i = 0; i < baseIsPurine.length; i++) {
+    const start = Math.max(0, i - 1);
+    const end = Math.min(baseIsPurine.length - 1, i + 1);
+    let purinesInWindow = 0;
+    const len = end - start + 1;
+    for (let j = start; j <= end; j++) {
+      if (baseIsPurine[j]) purinesInWindow += 1;
+    }
+    purineWindowProfile.push((purinesInWindow / len) * 100);
+  }
+
+  return {
+    aCount,
+    gCount,
+    cCount,
+    tCount,
+    purineCount,
+    pyrimidineCount,
+    totalBases,
+    purinePercent,
+    pyrimidinePercent,
+    baseIsPurine,
+    purineWindowProfile,
+  };
 }
 
 /**
@@ -393,6 +587,195 @@ export function formatProteinThree(result: TranslationResult): string {
  */
 export function formatProteinOne(result: TranslationResult): string {
   return result.aminoAcids.map((c) => c.entry.one).join('');
+}
+
+function wrapFastaLines(sequence: string, width = 60): string {
+  const lines: string[] = [];
+  for (let i = 0; i < sequence.length; i += width) {
+    lines.push(sequence.slice(i, i + width));
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Format the mRNA and translated amino-acid sequence in standard multi-entry FASTA format.
+ */
+export function formatFastaExport(
+  result: TranslationResult,
+  sequenceLabel = 'dna_to_protein_lab',
+): string {
+  const safeId =
+    sequenceLabel
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'dna_to_protein_lab';
+
+  const entries: string[] = [
+    `>${safeId}_mrna mRNA 5'->3' length=${result.mrna.length}\n${wrapFastaLines(result.mrna)}`,
+  ];
+
+  if (result.hasStartCodon && result.aminoAcids.length > 0) {
+    const proteinOne = formatProteinOne(result);
+    const stopInfo = result.reachedStopCodon
+      ? `stop=${result.stopCodon?.codon}`
+      : 'stop=none';
+    entries.push(
+      `>${safeId}_protein translated amino acid sequence length=${proteinOne.length} start=${result.startPosition1Based} ${stopInfo}\n${wrapFastaLines(proteinOne)}`,
+    );
+  }
+
+  return `${entries.join('\n\n')}\n`;
+}
+
+export interface ProteinProperties {
+  residueCount: number;
+  molecularWeightDa: number;
+  molecularWeightKda: number;
+  isoelectricPoint: number;
+}
+
+// Standard IUPAC average amino-acid residue masses (Da, water subtracted)
+const RESIDUE_MASS_DA: Readonly<Record<string, number>> = {
+  A: 71.0788,
+  R: 156.1875,
+  N: 114.1038,
+  D: 115.0886,
+  C: 103.1388,
+  E: 129.1155,
+  Q: 128.1307,
+  G: 57.0519,
+  H: 137.1411,
+  I: 113.1594,
+  L: 113.1594,
+  K: 128.1741,
+  M: 131.1926,
+  F: 147.1766,
+  P: 97.1167,
+  S: 87.0782,
+  T: 101.1051,
+  W: 186.2132,
+  Y: 163.176,
+  V: 99.1326,
+};
+
+const WATER_MASS_DA = 18.01528;
+
+// Standard EMBOSS pKa values for linear polypeptide pI estimation
+const PKA_N_TERMINUS = 8.6;
+const PKA_C_TERMINUS = 3.6;
+export const POLYPEPTIDE_TERMINUS_PKA = Object.freeze({
+  nTerminus: PKA_N_TERMINUS,
+  cTerminus: PKA_C_TERMINUS,
+});
+
+const POSITIVE_SIDE_CHAIN_PKA: Readonly<Record<string, number>> = {
+  K: 10.8,
+  R: 12.5,
+  H: 6.5,
+};
+const NEGATIVE_SIDE_CHAIN_PKA: Readonly<Record<string, number>> = {
+  D: 3.9,
+  E: 4.1,
+  C: 8.5,
+  Y: 10.1,
+};
+
+export interface AminoAcidPkaEntry {
+  readonly one: string;
+  readonly three: string;
+  readonly name: string;
+  readonly group: Exclude<AminoAcidGroup, 'stop'>;
+  readonly pka1: number; // alpha-carboxyl (-COOH)
+  readonly pka2: number; // alpha-amino (-NH3+)
+  readonly pkaR: number | null; // ionizable side chain (EMBOSS polypeptide scale), or null
+  readonly freePi: number; // free amino acid isoelectric point
+  readonly chargeAtPh74: string; // side-chain charge state at physiological pH 7.4
+}
+
+/**
+ * Reference pKa table for all 20 standard amino acids.
+ * Ionizable side-chain pKaR values match the EMBOSS scale used for polypeptide pI estimation.
+ */
+export const AMINO_ACID_PKA_TABLE: readonly AminoAcidPkaEntry[] = Object.freeze([
+  // Acidic (negatively charged at pH 7.4)
+  { one: 'D', three: 'Asp', name: 'Aspartic acid', group: 'acidic', pka1: 2.0, pka2: 9.9, pkaR: 3.9, freePi: 2.95, chargeAtPh74: '-1' },
+  { one: 'E', three: 'Glu', name: 'Glutamic acid', group: 'acidic', pka1: 2.1, pka2: 9.5, pkaR: 4.1, freePi: 3.1, chargeAtPh74: '-1' },
+  // Basic (positively charged at pH 7.4)
+  { one: 'H', three: 'His', name: 'Histidine', group: 'basic', pka1: 1.8, pka2: 9.2, pkaR: 6.5, freePi: 7.6, chargeAtPh74: '0 / +1' },
+  { one: 'K', three: 'Lys', name: 'Lysine', group: 'basic', pka1: 2.2, pka2: 9.0, pkaR: 10.8, freePi: 9.9, chargeAtPh74: '+1' },
+  { one: 'R', three: 'Arg', name: 'Arginine', group: 'basic', pka1: 1.8, pka2: 9.0, pkaR: 12.5, freePi: 10.8, chargeAtPh74: '+1' },
+  // Polar (Cys and Tyr have ionizable side chains at higher pH)
+  { one: 'C', three: 'Cys', name: 'Cysteine', group: 'polar', pka1: 1.9, pka2: 10.7, pkaR: 8.5, freePi: 5.2, chargeAtPh74: '0 (ionizes >8.5)' },
+  { one: 'Y', three: 'Tyr', name: 'Tyrosine', group: 'polar', pka1: 2.2, pka2: 9.1, pkaR: 10.1, freePi: 5.65, chargeAtPh74: '0 (ionizes >10.1)' },
+  { one: 'S', three: 'Ser', name: 'Serine', group: 'polar', pka1: 2.2, pka2: 9.2, pkaR: null, freePi: 5.7, chargeAtPh74: '0' },
+  { one: 'T', three: 'Thr', name: 'Threonine', group: 'polar', pka1: 2.1, pka2: 9.1, pkaR: null, freePi: 5.6, chargeAtPh74: '0' },
+  { one: 'N', three: 'Asn', name: 'Asparagine', group: 'polar', pka1: 2.0, pka2: 8.8, pkaR: null, freePi: 5.4, chargeAtPh74: '0' },
+  { one: 'Q', three: 'Gln', name: 'Glutamine', group: 'polar', pka1: 2.2, pka2: 9.1, pkaR: null, freePi: 5.65, chargeAtPh74: '0' },
+  // Nonpolar (non-ionizable hydrophobic side chains)
+  { one: 'G', three: 'Gly', name: 'Glycine', group: 'nonpolar', pka1: 2.3, pka2: 9.6, pkaR: null, freePi: 6.0, chargeAtPh74: '0' },
+  { one: 'A', three: 'Ala', name: 'Alanine', group: 'nonpolar', pka1: 2.3, pka2: 9.7, pkaR: null, freePi: 6.0, chargeAtPh74: '0' },
+  { one: 'V', three: 'Val', name: 'Valine', group: 'nonpolar', pka1: 2.3, pka2: 9.6, pkaR: null, freePi: 6.0, chargeAtPh74: '0' },
+  { one: 'L', three: 'Leu', name: 'Leucine', group: 'nonpolar', pka1: 2.4, pka2: 9.6, pkaR: null, freePi: 6.0, chargeAtPh74: '0' },
+  { one: 'I', three: 'Ile', name: 'Isoleucine', group: 'nonpolar', pka1: 2.4, pka2: 9.7, pkaR: null, freePi: 6.0, chargeAtPh74: '0' },
+  { one: 'M', three: 'Met', name: 'Methionine', group: 'nonpolar', pka1: 2.3, pka2: 9.2, pkaR: null, freePi: 5.75, chargeAtPh74: '0' },
+  { one: 'P', three: 'Pro', name: 'Proline', group: 'nonpolar', pka1: 2.0, pka2: 10.6, pkaR: null, freePi: 6.3, chargeAtPh74: '0' },
+  { one: 'F', three: 'Phe', name: 'Phenylalanine', group: 'nonpolar', pka1: 1.8, pka2: 9.1, pkaR: null, freePi: 5.5, chargeAtPh74: '0' },
+  { one: 'W', three: 'Trp', name: 'Tryptophan', group: 'nonpolar', pka1: 2.4, pka2: 9.4, pkaR: null, freePi: 5.9, chargeAtPh74: '0' },
+]);
+
+function netChargeAtPh(aminoAcids: readonly TranslatedCodon[], ph: number): number {
+  let charge =
+    1 / (1 + Math.pow(10, ph - PKA_N_TERMINUS)) -
+    1 / (1 + Math.pow(10, PKA_C_TERMINUS - ph));
+
+  for (const item of aminoAcids) {
+    const code = item.entry.one;
+    const posPka = POSITIVE_SIDE_CHAIN_PKA[code];
+    if (posPka !== undefined) {
+      charge += 1 / (1 + Math.pow(10, ph - posPka));
+    }
+    const negPka = NEGATIVE_SIDE_CHAIN_PKA[code];
+    if (negPka !== undefined) {
+      charge -= 1 / (1 + Math.pow(10, negPka - ph));
+    }
+  }
+  return charge;
+}
+
+/**
+ * Calculate total residue count, average molecular weight (Da / kDa),
+ * and estimated isoelectric point (pI) for a translated amino-acid chain.
+ */
+export function calculateProteinProperties(
+  aminoAcids: readonly TranslatedCodon[],
+): ProteinProperties | null {
+  const residueCount = aminoAcids.length;
+  if (residueCount === 0) return null;
+
+  let totalMass = WATER_MASS_DA;
+  for (const item of aminoAcids) {
+    totalMass += RESIDUE_MASS_DA[item.entry.one] ?? 0;
+  }
+
+  // Bisection search for pH where net charge equals 0
+  let low = 0;
+  let high = 14;
+  for (let i = 0; i < 40; i++) {
+    const mid = (low + high) / 2;
+    if (netChargeAtPh(aminoAcids, mid) > 0) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  const isoelectricPoint = (low + high) / 2;
+
+  return {
+    residueCount,
+    molecularWeightDa: totalMass,
+    molecularWeightKda: totalMass / 1000,
+    isoelectricPoint,
+  };
 }
 
 /**
@@ -721,3 +1104,259 @@ export const QUIZ_QUESTIONS: readonly QuizQuestion[] = [
       'Ribosomes read mRNA in strict groups of three bases. Adding or removing one letter shifts the grouping of every codon after that point, changing many amino acids and often moving or erasing the stop codon.',
   },
 ] as const;
+
+export type CurriculumLevel = 'high-school' | 'college';
+
+export interface PracticeScenario {
+  readonly id: string;
+  readonly title: string;
+  readonly geneTag: string;
+  readonly level: CurriculumLevel;
+  readonly standards: string;
+  readonly dna: string;
+  readonly sequenceNote?: string;
+  readonly missionPrompt: string;
+  readonly hint: string;
+  readonly targetClassification: MutationClassification;
+  readonly modernBiologyNote: string;
+}
+
+export const PRACTICE_SCENARIOS: readonly PracticeScenario[] = [
+  {
+    id: 'sickle-cell-hbb',
+    title: 'Sickle Cell & CRISPR Therapy',
+    geneTag: 'HBB · Beta-globin',
+    level: 'high-school',
+    standards: 'AP Bio 6.7 · NGSS HS-LS1-1',
+    dna: BETA_GLOBIN_START,
+    missionPrompt:
+      'Recreate the sickle cell point mutation: change Codon 7 from GAG (Glu) to GTG (Val) by substituting base #20 (A → T).',
+    hint: 'In Mutation Mode, choose "Change 1 letter", tap base #20 (the A inside C7), then tap T.',
+    targetClassification: 'missense',
+    modernBiologyNote:
+      'Swapping charged Glu for hydrophobic Val causes hemoglobin molecules to stick into fibers under low oxygen and raises the protein pI. The FDA-approved CRISPR therapy Casgevy treats this without editing HBB directly—it disables the BCL11A switch so red blood cells turn fetal hemoglobin (HbF) back on.',
+  },
+  {
+    id: 'insulin-codon-opt',
+    title: 'mRNA Codon Optimization',
+    geneTag: 'INS · Human preproinsulin',
+    level: 'high-school',
+    standards: 'AP Bio 6.4 · Biotech',
+    dna: 'ATGGCCCTGTGGATGCGCTAA',
+    sequenceNote:
+      'Opens with the real first 6 codons of human preproinsulin (RefSeq NM_000207) plus a TAA stop.',
+    missionPrompt:
+      'Make a silent mutation like biotech engineers designing mRNA vaccines: change base #6 (the third letter of Codon 2, GCC) to A, G, or T while keeping Alanine.',
+    hint: 'Choose "Change 1 letter", tap base #6 (C at the end of C2), and pick A, G, or T to see wobble-position degeneracy.',
+    targetClassification: 'silent',
+    modernBiologyNote:
+      'Because multiple codons encode Alanine (GCU, GCC, GCA, GCG), changing the 3rd "wobble" base leaves the amino acid identical. Modern mRNA therapeutics and recombinant insulin production use synonymous codon swaps to boost ribosome speed and mRNA stability.',
+  },
+  {
+    id: 'utr-start-scan',
+    title: "5' UTR & Start Codon Scanning",
+    geneTag: 'Start site · Kozak scanning',
+    level: 'high-school',
+    standards: 'NGSS HS-LS1-1 · AP Bio 6.4',
+    dna: 'CCATGGGCTAG',
+    missionPrompt:
+      'Notice how bases #1–2 (CC) are skipped until the highlighted START codon (ATG) at base #3. Break the start codon by changing base #3 (A), #4 (T), or #5 (G) so translation cannot begin.',
+    hint: 'Choose "Change 1 letter", tap base #3 (the emerald-highlighted A of ATG), and swap it to G, C, or T.',
+    targetClassification: 'start-lost',
+    modernBiologyNote:
+      "Eukaryotic ribosomes bind the 5' cap and scan along the 5' untranslated region (5' UTR) until they recognize the first AUG start codon. Mutations that destroy a start codon are called start-loss variants and can abolish production of the entire protein.",
+  },
+  {
+    id: 'braf-v600e',
+    title: 'Melanoma Oncogene Activation',
+    geneTag: 'BRAF · Exon 15 V600E',
+    level: 'college',
+    standards: 'College Genetics · Precision Oncology',
+    dna: 'ATGGGTCTAGCTACAGTGAAATCTCGATGG',
+    sequenceNote:
+      'Human BRAF exon 15 activation loop (Gly596–Trp604) with an opening ATG added so translation begins in frame.',
+    missionPrompt:
+      'Create the BRAF V600E gain-of-function mutation: change Codon 6 from GTG (Val) to GAG (Glu) by substituting base #17 (T → A).',
+    hint: 'Choose "Change 1 letter", tap base #17 (the middle T inside C6 GTG), then tap A.',
+    targetClassification: 'missense',
+    modernBiologyNote:
+      'Notice the chemical mirror image of sickle cell: here hydrophobic Val turns into negatively charged Glu, mimicking an activating phosphate group and locking the MAPK growth pathway ON. Targeted inhibitors like vemurafenib specifically block mutant BRAF V600E.',
+  },
+  {
+    id: 'cftr-g542x',
+    title: 'Cystic Fibrosis Premature Stop',
+    geneTag: 'CFTR · Exon 12 G542X',
+    level: 'college',
+    standards: 'College Molecular Bio · Clinical Variants',
+    dna: 'ATGCTGAGTGGAGGTCAACGA',
+    sequenceNote:
+      'Human CFTR NBD1 ABC-signature region around Gly542 (Leu-Ser-Gly-Gly-Gln-Arg) with an opening ATG start codon.',
+    missionPrompt:
+      'Model the Class I cystic fibrosis mutation G542X: turn Codon 4 (GGA, Gly) into a TGA stop codon by substituting base #10 (G → T).',
+    hint: 'Choose "Change 1 letter", tap base #10 (the first G of C4 GGA), then tap T to create TGA (UGA in mRNA).',
+    targetClassification: 'nonsense',
+    modernBiologyNote:
+      'Converting GGA into UGA truncates the CFTR chloride channel mid-protein and triggers nonsense-mediated mRNA decay (NMD). Current translational research explores readthrough compounds and CRISPR base/prime editing to rescue premature termination codons.',
+  },
+  {
+    id: 'frameshift-lab',
+    title: 'Reading Frame Shift & Stop Loss',
+    geneTag: 'Indel · Reading frame shift',
+    level: 'college',
+    standards: 'AP Bio 6.7 · NGSS HS-LS3-2',
+    dna: 'ATGAAACCCGGGTAA',
+    missionPrompt:
+      'Trigger a frameshift mutation by inserting 1 letter after ATG (after base #3) OR deleting the first C of CCC (base #7) so the UAA stop codon shifts out of frame.',
+    hint: 'Switch to "Insert 1 letter", tap base #3 (G), and insert A—or switch to "Delete 1 letter" and tap base #7 (C).',
+    targetClassification: 'frameshift',
+    modernBiologyNote:
+      'Inserting or deleting 1 or 2 nucleotides shifts every triplet downstream, scrambling the amino-acid chain and often erasing the stop codon. By contrast, a 3-base deletion (such as CFTR ΔF508) removes one amino acid without shifting the downstream reading frame.',
+  },
+] as const;
+
+/**
+ * Evaluate whether a student's live mutation completes the active practice scenario.
+ */
+export function isScenarioSolved(
+  scenario: PracticeScenario,
+  comparison: MutationComparison | null,
+): boolean {
+  if (!comparison) return false;
+  if (comparison.originalDna !== scenario.dna) return false;
+
+  switch (scenario.id) {
+    case 'sickle-cell-hbb':
+      return comparison.mutatedDna === SICKLE_CELL_MUTATED;
+    case 'braf-v600e':
+      return comparison.mutatedDna === 'ATGGGTCTAGCTACAGAGAAATCTCGATGG';
+    case 'cftr-g542x':
+      return comparison.mutatedDna === 'ATGCTGAGTTGAGGTCAACGA';
+    case 'insulin-codon-opt':
+      return (
+        comparison.classification === 'silent' &&
+        comparison.operation.type === 'substitute' &&
+        comparison.operation.index === 5
+      );
+    case 'utr-start-scan':
+      return comparison.classification === 'start-lost';
+    case 'frameshift-lab':
+      return comparison.classification === 'frameshift';
+    default:
+      return comparison.classification === scenario.targetClassification;
+  }
+}
+
+export type MutationQuizClass = 'silent' | 'missense' | 'nonsense' | 'frameshift';
+
+export interface MutationQuizChallenge {
+  readonly id: string;
+  readonly title: string;
+  readonly dna: string;
+  readonly operation: MutationOperation;
+  readonly editDescription: string;
+}
+
+export const MUTATION_QUIZ_CHALLENGES: readonly MutationQuizChallenge[] = [
+  {
+    id: 'mq-1',
+    title: 'Wobble-position substitution',
+    dna: 'ATGGCCTAA',
+    operation: { type: 'substitute', index: 5, newBase: 'T' },
+    editDescription: 'Base #6 changed from C to T (codon 2: GCC → GCT)',
+  },
+  {
+    id: 'mq-2',
+    title: 'Human beta-globin (HBB) variant',
+    dna: BETA_GLOBIN_START,
+    operation: { type: 'substitute', index: 19, newBase: 'T' },
+    editDescription: 'Base #20 changed from A to T (codon 7: GAG → GTG)',
+  },
+  {
+    id: 'mq-3',
+    title: 'Tryptophan codon point mutation',
+    dna: 'ATGTGGAAATAA',
+    operation: { type: 'substitute', index: 4, newBase: 'A' },
+    editDescription: 'Base #5 changed from G to A (codon 2: TGG → TAG)',
+  },
+  {
+    id: 'mq-4',
+    title: 'Single-base insertion after ATG',
+    dna: 'ATGAAACCCGGGTAA',
+    operation: { type: 'insert', index: 3, newBase: 'A' },
+    editDescription: 'Inserted 1 letter (A) immediately after base #3 (ATG)',
+  },
+  {
+    id: 'mq-5',
+    title: 'Single-base deletion inside gene',
+    dna: 'ATGAAACCCGGGTAA',
+    operation: { type: 'delete', index: 6 },
+    editDescription: 'Deleted base #7 (first C of codon 3 CCC)',
+  },
+  {
+    id: 'mq-6',
+    title: 'CFTR exon 12 (G542X) clinical variant',
+    dna: 'ATGCTGAGTGGAGGTCAACGA',
+    operation: { type: 'substitute', index: 9, newBase: 'T' },
+    editDescription: 'Base #10 changed from G to T (codon 4: GGA → TGA)',
+  },
+] as const;
+
+const RANDOM_QUIZ_POOL: readonly MutationQuizChallenge[] = [
+  ...MUTATION_QUIZ_CHALLENGES,
+  {
+    id: 'mq-r1',
+    title: 'Insulin wobble edit',
+    dna: 'ATGGCCCTGTGGATGCGCTAA',
+    operation: { type: 'substitute', index: 5, newBase: 'G' },
+    editDescription: 'Base #6 changed from C to G (codon 2: GCC → GCG)',
+  },
+  {
+    id: 'mq-r2',
+    title: 'BRAF V600E oncogene edit',
+    dna: 'ATGGGTCTAGCTACAGTGAAATCTCGATGG',
+    operation: { type: 'substitute', index: 16, newBase: 'A' },
+    editDescription: 'Base #17 changed from T to A (codon 6: GTG → GAG)',
+  },
+  {
+    id: 'mq-r3',
+    title: 'Phenylalanine codon swap',
+    dna: 'ATGTTTGGGTGA',
+    operation: { type: 'substitute', index: 5, newBase: 'C' },
+    editDescription: 'Base #6 changed from T to C (codon 2: TTT → TTC)',
+  },
+  {
+    id: 'mq-r4',
+    title: 'Glutamine to Stop edit',
+    dna: 'ATGCAGAAATAA',
+    operation: { type: 'substitute', index: 3, newBase: 'T' },
+    editDescription: 'Base #4 changed from C to T (codon 2: CAG → TAG)',
+  },
+  {
+    id: 'mq-r5',
+    title: 'Glycine to Valine swap',
+    dna: 'ATGTTTGGGTGA',
+    operation: { type: 'substitute', index: 7, newBase: 'T' },
+    editDescription: 'Base #8 changed from G to T (codon 3: GGG → GTG)',
+  },
+  {
+    id: 'mq-r6',
+    title: 'Single-base deletion in codon 2',
+    dna: 'ATGGCCTTTGAGTAA',
+    operation: { type: 'delete', index: 4 },
+    editDescription: 'Deleted base #5 (middle C of codon 2 GCC)',
+  },
+] as const;
+
+/**
+ * Pick a random valid mutation quiz challenge distinct from `excludeId`.
+ */
+export function generateRandomMutationChallenge(
+  excludeId?: string,
+): MutationQuizChallenge {
+  const candidates = RANDOM_QUIZ_POOL.filter((item) => item.id !== excludeId);
+  const pool = candidates.length > 0 ? candidates : RANDOM_QUIZ_POOL;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  return pick;
+}
+
+

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RotateCcw } from 'lucide-react';
-import type { TranslatedCodon } from '../biology.ts';
+import { Maximize2, Minimize2, RefreshCw, RotateCcw } from 'lucide-react';
+import type { AminoAcidGroup, TranslatedCodon } from '../biology.ts';
 import { AMINO_GROUP_VISUALS } from '../theme.ts';
 
 export interface ProteinViewerProps {
@@ -18,6 +18,9 @@ export interface ProteinViewerProps {
   selectedIndex: number | null;
   onSelectBead: (index: number | null) => void;
   changedIndices?: ReadonlySet<number>;
+  highlightedIndices?: ReadonlySet<number>;
+  highlightStop?: boolean;
+  filterActive?: boolean;
   compact?: boolean;
   title?: string;
 }
@@ -109,6 +112,50 @@ function createLabelSprite(
   return sprite;
 }
 
+function createStopStripeTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Deep slate base
+    ctx.fillStyle = '#1E293B';
+    ctx.fillRect(0, 0, size, size);
+
+    // Seamlessly tiling 45-degree diagonal crimson hazard stripes
+    const pitch = 64;
+    const stripeWidth = 28;
+    ctx.fillStyle = '#DC2626';
+    for (let offset = -size; offset <= size * 2; offset += pitch) {
+      ctx.beginPath();
+      ctx.moveTo(offset, 0);
+      ctx.lineTo(offset + stripeWidth, 0);
+      ctx.lineTo(offset + stripeWidth - size, size);
+      ctx.lineTo(offset - size, size);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle bright crimson rim highlight along each stripe edge
+      ctx.strokeStyle = '#FCA5A5';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(offset, 0);
+      ctx.lineTo(offset - size, size);
+      ctx.stroke();
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(3, 2);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(maxAnisotropy, 8);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function disposeObject3D(root: THREE.Object3D): void {
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh || obj instanceof THREE.Sprite) {
@@ -135,6 +182,31 @@ function getBeadPosition(index: number, total: number): THREE.Vector3 {
   return new THREE.Vector3(x, y, z);
 }
 
+/**
+ * Compact 3D alpha-helix / hydrophobic-core fold along the X axis:
+ * Nonpolar (hydrophobic) residues tuck closer to the central core while
+ * polar and charged (hydrophilic) residues project outward toward water.
+ * Stays cleanly above the y = -1.65 stage floor for any chain length.
+ */
+function getFoldedBeadPosition(
+  index: number,
+  total: number,
+  group: AminoAcidGroup,
+): THREE.Vector3 {
+  if (total <= 1) return new THREE.Vector3(0, 0.35, 0);
+  const x = (index - (total - 1) / 2) * 0.94;
+  const angle = index * 1.48;
+  const radius =
+    group === 'nonpolar' ? 1.15 : group === 'stop' ? 1.42 : 1.72;
+  const y = 0.48 + Math.sin(angle) * (radius * 0.68);
+  const z = Math.cos(angle) * radius;
+  return new THREE.Vector3(x, y, z);
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
 interface ThreeSceneController {
   rebuild: (
     aminoAcids: TranslatedCodon[],
@@ -142,7 +214,12 @@ interface ThreeSceneController {
     stopCodon: TranslatedCodon | null,
     selectedIndex: number | null,
     changedIndices?: ReadonlySet<number>,
+    highlightedIndices?: ReadonlySet<number>,
+    highlightStop?: boolean,
+    filterActive?: boolean,
   ) => void;
+  setAutoRotate: (enabled: boolean) => void;
+  setFolded: (folded: boolean) => void;
   resetCamera: () => void;
   dispose: () => void;
 }
@@ -159,6 +236,9 @@ export function ProteinViewer({
   selectedIndex,
   onSelectBead,
   changedIndices,
+  highlightedIndices,
+  highlightStop = false,
+  filterActive = false,
   compact = false,
   title = 'Protein chain',
 }: ProteinViewerProps) {
@@ -168,6 +248,12 @@ export function ProteinViewer({
   onSelectRef.current = onSelectBead;
 
   const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const autoRotateRef = useRef(autoRotate);
+  autoRotateRef.current = autoRotate;
+  const [isFolded, setIsFolded] = useState(false);
+  const isFoldedRef = useRef(isFolded);
+  isFoldedRef.current = isFolded;
 
   const effectiveMode: '3d' | '2d' = webglUnavailable ? '2d' : viewMode;
 
@@ -250,7 +336,7 @@ export function ProteinViewer({
     rimLight.position.set(-7, 5, -6);
     scene.add(rimLight);
 
-    // Grounded lab bench plane with subtle contact shadow
+    // Grounded lab bench plane with subtle concentric instrument dial rings
     const floorGeo = new THREE.PlaneGeometry(60, 60);
     const floorMat = new THREE.MeshStandardMaterial({
       color: 0xe2e8f0,
@@ -262,6 +348,24 @@ export function ProteinViewer({
     floor.position.y = -1.65;
     floor.receiveShadow = !isSoftwareGl;
     scene.add(floor);
+
+    const stageRingsGroup = new THREE.Group();
+    const ringRadii = [3.6, 6.8, 10.2];
+    for (const r of ringRadii) {
+      const dialGeo = new THREE.RingGeometry(r - 0.03, r + 0.03, 72);
+      const dialMat = new THREE.MeshBasicMaterial({
+        color: 0xcbd5e1,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      const dialMesh = new THREE.Mesh(dialGeo, dialMat);
+      dialMesh.rotation.x = -Math.PI / 2;
+      dialMesh.position.y = -1.62;
+      stageRingsGroup.add(dialMesh);
+    }
+    scene.add(stageRingsGroup);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = !isSoftwareGl;
@@ -279,11 +383,50 @@ export function ProteinViewer({
     let defaultCameraPos = new THREE.Vector3(0, 2.2, 10.5);
     let defaultTarget = new THREE.Vector3(0, 0.1, 0);
 
+    // Animated folding state (interpolates smoothly between linear and folded 3D positions)
+    let nodeGroups: THREE.Group[] = [];
+    let linearPositions: THREE.Vector3[] = [];
+    let foldedPositions: THREE.Vector3[] = [];
+    let backboneMesh: THREE.Mesh | null = null;
+    let foldProgress = isFoldedRef.current ? 1 : 0;
+    let targetFoldProgress = isFoldedRef.current ? 1 : 0;
+    let lastFoldTime = performance.now();
+
+    function applyFoldInterpolation(rawProgress: number) {
+      if (nodeGroups.length === 0) return;
+      const eased = easeInOutCubic(THREE.MathUtils.clamp(rawProgress, 0, 1));
+      const currentPositions: THREE.Vector3[] = [];
+      for (let i = 0; i < nodeGroups.length; i++) {
+        const pos = new THREE.Vector3().lerpVectors(
+          linearPositions[i],
+          foldedPositions[i],
+          eased,
+        );
+        nodeGroups[i].position.copy(pos);
+        currentPositions.push(pos);
+      }
+      if (backboneMesh && currentPositions.length >= 2) {
+        const curve = new THREE.CatmullRomCurve3(currentPositions);
+        const newGeo = new THREE.TubeGeometry(
+          curve,
+          Math.max(currentPositions.length * 14, 24),
+          0.14,
+          12,
+          false,
+        );
+        backboneMesh.geometry.dispose();
+        backboneMesh.geometry = newGeo;
+      }
+    }
+
     // Coalesced on-demand render loop (zero idle CPU burn, software-GL safe)
     let frameId = 0;
     let renderBusy = false;
     let renderDirty = false;
     let disposed = false;
+    let autoRotateEnabled = autoRotateRef.current;
+    let userDragging = false;
+    let lastSpinTime = performance.now();
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext();
@@ -320,12 +463,39 @@ export function ProteinViewer({
       frameId = window.requestAnimationFrame(() => {
         if (disposed) return;
         renderDirty = false;
+        const now = performance.now();
+
+        // Advance folding animation smoothly (~0.85s transition)
+        let isFoldingNow = false;
+        if (Math.abs(foldProgress - targetFoldProgress) > 0.001) {
+          const dtFold = Math.min((now - lastFoldTime) / 1000, 0.08);
+          const step = dtFold / 0.85;
+          if (foldProgress < targetFoldProgress) {
+            foldProgress = Math.min(targetFoldProgress, foldProgress + step);
+          } else {
+            foldProgress = Math.max(targetFoldProgress, foldProgress - step);
+          }
+          applyFoldInterpolation(foldProgress);
+          isFoldingNow = Math.abs(foldProgress - targetFoldProgress) > 0.001;
+        }
+        lastFoldTime = now;
+
+        if (autoRotateEnabled && !userDragging && chainGroup.children.length > 0) {
+          const dt = Math.min((now - lastSpinTime) / 1000, 0.1);
+          chainGroup.rotation.y += dt * 0.45;
+        }
+        lastSpinTime = now;
         const needsMoreDamping = controls.update();
         renderer.render(scene, camera);
         const done = () => {
           if (disposed) return;
           renderBusy = false;
-          if (renderDirty || (controls.enableDamping && needsMoreDamping)) {
+          if (
+            renderDirty ||
+            isFoldingNow ||
+            (controls.enableDamping && needsMoreDamping) ||
+            (autoRotateEnabled && !userDragging && chainGroup.children.length > 0)
+          ) {
             requestRender();
           }
         };
@@ -335,7 +505,17 @@ export function ProteinViewer({
     }
 
     const onControlsChange = () => requestRender();
+    const onControlsStart = () => {
+      userDragging = true;
+    };
+    const onControlsEnd = () => {
+      userDragging = false;
+      lastSpinTime = performance.now();
+      if (autoRotateEnabled) requestRender();
+    };
     controls.addEventListener('change', onControlsChange);
+    controls.addEventListener('start', onControlsStart);
+    controls.addEventListener('end', onControlsEnd);
 
     // Tap / click raycasting (ignores drags > 8px)
     let downX = 0;
@@ -384,10 +564,17 @@ export function ProteinViewer({
       stopItem,
       selIdx,
       changedSet,
+      highlightSet,
+      hlStop = false,
+      isFilterOn = false,
     ) => {
       disposeObject3D(chainGroup);
       chainGroup.clear();
       clickTargets = [];
+      nodeGroups = [];
+      linearPositions = [];
+      foldedPositions = [];
+      backboneMesh = null;
 
       const totalNodes = aas.length + (hasStop && stopItem ? 1 : 0);
       if (totalNodes === 0) {
@@ -395,9 +582,18 @@ export function ProteinViewer({
         return;
       }
 
+      const currentFoldEased = easeInOutCubic(
+        THREE.MathUtils.clamp(foldProgress, 0, 1),
+      );
       const positions: THREE.Vector3[] = [];
       for (let i = 0; i < totalNodes; i++) {
-        positions.push(getBeadPosition(i, totalNodes));
+        const group: AminoAcidGroup =
+          i < aas.length ? aas[i].entry.group : 'stop';
+        const lin = getBeadPosition(i, totalNodes);
+        const fld = getFoldedBeadPosition(i, totalNodes, group);
+        linearPositions.push(lin);
+        foldedPositions.push(fld);
+        positions.push(new THREE.Vector3().lerpVectors(lin, fld, currentFoldEased));
       }
 
       // Peptide backbone connecting tube
@@ -417,6 +613,7 @@ export function ProteinViewer({
         });
         const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
         tubeMesh.castShadow = !isSoftwareGl;
+        backboneMesh = tubeMesh;
         chainGroup.add(tubeMesh);
       }
 
@@ -426,44 +623,97 @@ export function ProteinViewer({
         const visual = AMINO_GROUP_VISUALS[item.entry.group];
         const isSelected = selIdx === idx;
         const isChanged = changedSet?.has(idx) ?? false;
+        const isFilterMatch = isFilterOn && (highlightSet?.has(idx) ?? false);
+        const isDimmed = isFilterOn && !isFilterMatch && !isSelected;
 
         const beadGroup = new THREE.Group();
         beadGroup.position.copy(pos);
+        if (isFilterMatch) {
+          beadGroup.scale.setScalar(1.09);
+        } else if (isDimmed) {
+          beadGroup.scale.setScalar(0.92);
+        }
 
         // 1. Primary silhouette: main amino-acid bead sphere
         const sphereGeo = new THREE.SphereGeometry(0.62, 28, 22);
         const sphereMat = new THREE.MeshPhysicalMaterial({
           color: visual.hexNum,
-          roughness: 0.28,
+          roughness: isDimmed ? 0.65 : 0.28,
           metalness: 0.06,
-          clearcoat: 0.35,
+          clearcoat: isDimmed ? 0.05 : 0.35,
           clearcoatRoughness: 0.2,
-          emissive: isSelected || isChanged ? visual.hexNum : 0x000000,
-          emissiveIntensity: isSelected ? 0.28 : isChanged ? 0.18 : 0,
+          transparent: isDimmed,
+          opacity: isDimmed ? 0.3 : 1,
+          emissive:
+            isSelected || isChanged || isFilterMatch ? visual.hexNum : 0x000000,
+          emissiveIntensity: isFilterMatch
+            ? 0.34
+            : isSelected
+              ? 0.28
+              : isChanged
+                ? 0.18
+                : 0,
         });
         const sphere = new THREE.Mesh(sphereGeo, sphereMat);
-        sphere.castShadow = !isSoftwareGl;
+        sphere.castShadow = !isSoftwareGl && !isDimmed;
         sphere.receiveShadow = !isSoftwareGl;
         sphere.userData.aminoIndex = idx;
         beadGroup.add(sphere);
         clickTargets.push(sphere);
 
-        // 2. Secondary read: brushed metallic collar ring (gold for Start Met / selected, titanium otherwise)
+        // 2. Secondary read: brushed metallic collar ring (emerald-gold Start beacon on Bead #1)
+        const isStartBead = idx === 0;
         const collarGeo = new THREE.TorusGeometry(0.64, 0.055, 12, 32);
         const collarMat = new THREE.MeshStandardMaterial({
-          color: isSelected
+          color: isFilterMatch
             ? 0x0284c7
-            : isChanged
-              ? 0xf59e0b
-              : idx === 0
-                ? 0xfbbf24
-                : 0xcbd5e1,
+            : isSelected
+              ? 0x0284c7
+              : isChanged
+                ? 0xf59e0b
+                : isStartBead
+                  ? 0x10b981
+                  : 0xcbd5e1,
           roughness: 0.22,
           metalness: 0.85,
+          transparent: isDimmed,
+          opacity: isDimmed ? 0.3 : 1,
         });
         const collar = new THREE.Mesh(collarGeo, collarMat);
         collar.rotation.x = Math.PI / 2;
         beadGroup.add(collar);
+
+        if (isFilterMatch) {
+          const matchHaloGeo = new THREE.TorusGeometry(0.84, 0.045, 12, 40);
+          const matchHaloMat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.65,
+            roughness: 0.2,
+            metalness: 0.45,
+          });
+          const matchHalo = new THREE.Mesh(matchHaloGeo, matchHaloMat);
+          matchHalo.rotation.x = Math.PI / 3;
+          matchHalo.rotation.y = -Math.PI / 6;
+          beadGroup.add(matchHalo);
+        }
+
+        if (isStartBead) {
+          const startHaloGeo = new THREE.TorusGeometry(0.84, 0.035, 10, 40);
+          const startHaloMat = new THREE.MeshStandardMaterial({
+            color: 0x059669,
+            emissive: 0x059669,
+            emissiveIntensity: isDimmed ? 0.05 : 0.25,
+            roughness: 0.25,
+            metalness: 0.65,
+            transparent: isDimmed,
+            opacity: isDimmed ? 0.3 : 1,
+          });
+          const startHalo = new THREE.Mesh(startHaloGeo, startHaloMat);
+          startHalo.rotation.x = Math.PI / 2.6;
+          startHalo.rotation.y = Math.PI / 8;
+          beadGroup.add(startHalo);
+        }
 
         // 3. Accent detail: molecular side-chain stem + cap nodule
         const dirY = idx % 2 === 0 ? -1 : 1;
@@ -472,6 +722,8 @@ export function ProteinViewer({
           color: 0x94a3b8,
           roughness: 0.42,
           metalness: 0.55,
+          transparent: isDimmed,
+          opacity: isDimmed ? 0.25 : 1,
         });
         const stem = new THREE.Mesh(stemGeo, stemMat);
         stem.position.set(0, dirY * 0.72, 0.15);
@@ -482,6 +734,8 @@ export function ProteinViewer({
           color: visual.hexNum,
           roughness: 0.58,
           metalness: 0.1,
+          transparent: isDimmed,
+          opacity: isDimmed ? 0.25 : 1,
         });
         const cap = new THREE.Mesh(capGeo, capMat);
         cap.position.set(0, dirY * 0.94, 0.15);
@@ -490,53 +744,119 @@ export function ProteinViewer({
         // Crisp 3-letter & 1-letter label plaque above bead
         const labelSprite = createLabelSprite(
           `${item.entry.three} (${item.entry.one})`,
-          `#${item.codonIndex} · ${item.codon}`,
-          visual.hex,
-          isSelected || isChanged,
+          isStartBead ? `START · ${item.codon}` : `#${item.codonIndex} · ${item.codon}`,
+          isFilterMatch ? '#0284C7' : isStartBead ? '#059669' : visual.hex,
+          isSelected || isChanged || isFilterMatch,
           maxAniso,
         );
-        labelSprite.position.set(0, 1.18, 0);
+        if (isDimmed && labelSprite.material instanceof THREE.SpriteMaterial) {
+          labelSprite.material.opacity = 0.35;
+        }
+        labelSprite.position.set(0, 1.24, 0);
         beadGroup.add(labelSprite);
 
+        nodeGroups.push(beadGroup);
         chainGroup.add(beadGroup);
       });
 
-      // Stop codon end-cap marker
+      // Stop codon end-cap marker (diagonal striped bead + glowing crimson outline)
       if (hasStop && stopItem) {
         const stopPos = positions[positions.length - 1];
+        const stopDimmed = isFilterOn && !hlStop;
         const stopGroup = new THREE.Group();
         stopGroup.position.copy(stopPos);
+        if (isFilterOn && hlStop) {
+          stopGroup.scale.setScalar(1.08);
+        } else if (stopDimmed) {
+          stopGroup.scale.setScalar(0.92);
+        }
 
-        const octGeo = new THREE.OctahedronGeometry(0.45, 0);
-        const octMat = new THREE.MeshStandardMaterial({
-          color: 0x334155,
-          roughness: 0.35,
-          metalness: 0.5,
-        });
-        const oct = new THREE.Mesh(octGeo, octMat);
-        oct.castShadow = !isSoftwareGl;
-        stopGroup.add(oct);
-
-        const ringGeo = new THREE.TorusGeometry(0.56, 0.05, 10, 28);
-        const ringMat = new THREE.MeshStandardMaterial({
-          color: 0xdc2626,
+        const stopStripeTex = createStopStripeTexture(maxAniso);
+        const stopBeadGeo = new THREE.SphereGeometry(0.54, 28, 22);
+        const stopBeadMat = new THREE.MeshPhysicalMaterial({
+          map: stopStripeTex,
           roughness: 0.3,
-          metalness: 0.7,
+          metalness: 0.12,
+          clearcoat: 0.4,
+          clearcoatRoughness: 0.18,
+          emissive: 0x7f1d1d,
+          emissiveIntensity: stopDimmed ? 0.04 : 0.18,
+          transparent: stopDimmed,
+          opacity: stopDimmed ? 0.3 : 1,
+        });
+        const stopBead = new THREE.Mesh(stopBeadGeo, stopBeadMat);
+        stopBead.castShadow = !isSoftwareGl && !stopDimmed;
+        stopBead.receiveShadow = !isSoftwareGl;
+        stopGroup.add(stopBead);
+
+        // Crisp silhouette glowing outline shell (visible from every camera angle)
+        const outlineGeo = new THREE.SphereGeometry(0.6, 28, 22);
+        const outlineMat = new THREE.MeshBasicMaterial({
+          color: 0xef4444,
+          side: THREE.BackSide,
+          transparent: true,
+          opacity: stopDimmed ? 0.2 : 0.88,
+        });
+        const outlineShell = new THREE.Mesh(outlineGeo, outlineMat);
+        stopGroup.add(outlineShell);
+
+        // Soft outer radiant crimson glow halo
+        const glowAuraGeo = new THREE.SphereGeometry(0.7, 24, 18);
+        const glowAuraMat = new THREE.MeshBasicMaterial({
+          color: 0xf87171,
+          side: THREE.BackSide,
+          transparent: true,
+          opacity: stopDimmed ? 0.06 : 0.26,
+          depthWrite: false,
+        });
+        const glowAura = new THREE.Mesh(glowAuraGeo, glowAuraMat);
+        stopGroup.add(glowAura);
+
+        // Glowing crimson terminator rings
+        const ringGeo = new THREE.TorusGeometry(0.66, 0.045, 12, 36);
+        const ringMat = new THREE.MeshStandardMaterial({
+          color: 0xef4444,
+          emissive: 0xdc2626,
+          emissiveIntensity: stopDimmed ? 0.1 : 0.65,
+          roughness: 0.25,
+          metalness: 0.5,
+          transparent: stopDimmed,
+          opacity: stopDimmed ? 0.28 : 1,
         });
         const ring = new THREE.Mesh(ringGeo, ringMat);
-        ring.rotation.y = Math.PI / 4;
+        ring.rotation.x = Math.PI / 2.2;
+        ring.rotation.y = Math.PI / 5;
         stopGroup.add(ring);
+
+        const outerRingGeo = new THREE.TorusGeometry(0.77, 0.028, 10, 40);
+        const outerRingMat = new THREE.MeshStandardMaterial({
+          color: 0xfca5a5,
+          emissive: 0xef4444,
+          emissiveIntensity: stopDimmed ? 0.08 : 0.55,
+          roughness: 0.25,
+          metalness: 0.4,
+          transparent: stopDimmed,
+          opacity: stopDimmed ? 0.22 : 1,
+        });
+        const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
+        outerRing.rotation.x = -Math.PI / 3;
+        outerRing.rotation.y = -Math.PI / 6;
+        stopGroup.add(outerRing);
 
         const stopSprite = createLabelSprite(
           'Stop (*)',
-          stopItem.codon,
+          `STOP · ${stopItem.codon}`,
           '#DC2626',
-          false,
+          isFilterOn && hlStop,
           maxAniso,
         );
-        stopSprite.position.set(0, 1.05, 0);
+        if (stopDimmed && stopSprite.material instanceof THREE.SpriteMaterial) {
+          stopSprite.material.opacity = 0.35;
+        }
+        stopSprite.position.set(0, 1.24, 0);
         stopGroup.add(stopSprite);
 
+        nodeGroups.push(stopGroup);
         chainGroup.add(stopGroup);
       }
 
@@ -556,7 +876,22 @@ export function ProteinViewer({
       requestRender();
     };
 
+    const setAutoRotateMode = (enabled: boolean) => {
+      autoRotateEnabled = enabled;
+      lastSpinTime = performance.now();
+      if (enabled) {
+        requestRender();
+      }
+    };
+
+    const setFoldedMode = (folded: boolean) => {
+      targetFoldProgress = folded ? 1 : 0;
+      lastFoldTime = performance.now();
+      requestRender();
+    };
+
     const resetCamera = () => {
+      chainGroup.rotation.y = 0;
       camera.position.copy(defaultCameraPos);
       controls.target.copy(defaultTarget);
       controls.update();
@@ -569,10 +904,13 @@ export function ProteinViewer({
       window.clearTimeout(frameId);
       resizeObserver.disconnect();
       controls.removeEventListener('change', onControlsChange);
+      controls.removeEventListener('start', onControlsStart);
+      controls.removeEventListener('end', onControlsEnd);
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       disposeObject3D(chainGroup);
+      disposeObject3D(stageRingsGroup);
       floorGeo.dispose();
       floorMat.dispose();
       envRT.dispose();
@@ -582,10 +920,25 @@ export function ProteinViewer({
       }
     };
 
-    controllerRef.current = { rebuild, resetCamera, dispose };
+    controllerRef.current = {
+      rebuild,
+      setAutoRotate: setAutoRotateMode,
+      setFolded: setFoldedMode,
+      resetCamera,
+      dispose,
+    };
 
     // Initial build
-    rebuild(aminoAcids, reachedStopCodon, stopCodon, selectedIndex, changedIndices);
+    rebuild(
+      aminoAcids,
+      reachedStopCodon,
+      stopCodon,
+      selectedIndex,
+      changedIndices,
+      highlightedIndices,
+      highlightStop,
+      filterActive,
+    );
 
     return () => {
       controllerRef.current?.dispose();
@@ -595,7 +948,7 @@ export function ProteinViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveMode]);
 
-  // Update beads in-place whenever sequence or selection changes (never recreates WebGL context)
+  // Update beads in-place whenever sequence, selection, or filter changes (never recreates WebGL context)
   useEffect(() => {
     if (effectiveMode === '3d' && controllerRef.current) {
       controllerRef.current.rebuild(
@@ -604,6 +957,9 @@ export function ProteinViewer({
         stopCodon,
         selectedIndex,
         changedIndices,
+        highlightedIndices,
+        highlightStop,
+        filterActive,
       );
     }
   }, [
@@ -613,7 +969,24 @@ export function ProteinViewer({
     stopCodon,
     selectedIndex,
     changedIndices,
+    highlightedIndices,
+    highlightStop,
+    filterActive,
   ]);
+
+  // Sync auto-rotate flag cleanly without rebuilding geometry
+  useEffect(() => {
+    if (effectiveMode === '3d' && controllerRef.current) {
+      controllerRef.current.setAutoRotate(autoRotate);
+    }
+  }, [effectiveMode, autoRotate]);
+
+  // Animate protein folding smoothly without rebuilding geometry
+  useEffect(() => {
+    if (effectiveMode === '3d' && controllerRef.current) {
+      controllerRef.current.setFolded(isFolded);
+    }
+  }, [effectiveMode, isFolded]);
 
   const selectedAmino =
     selectedIndex !== null && aminoAcids[selectedIndex]
@@ -633,17 +1006,53 @@ export function ProteinViewer({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {effectiveMode === '3d' && aminoAcids.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {aminoAcids.length >= 2 && (
             <button
               type="button"
-              onClick={() => controllerRef.current?.resetCamera()}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
-              aria-label="Reset 3D camera view"
+              onClick={() => setIsFolded((prev) => !prev)}
+              aria-pressed={isFolded}
+              className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 ${
+                isFolded
+                  ? 'bg-emerald-50 text-emerald-950 border-emerald-500'
+                  : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-100'
+              }`}
             >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Reset view</span>
+              {isFolded ? (
+                <Maximize2 className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+              ) : (
+                <Minimize2 className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
+              )}
+              <span>{isFolded ? 'Unfold chain' : 'Fold chain'}</span>
             </button>
+          )}
+
+          {effectiveMode === '3d' && aminoAcids.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() => setAutoRotate((prev) => !prev)}
+                aria-pressed={autoRotate}
+                className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 ${
+                  autoRotate
+                    ? 'bg-sky-50 text-sky-900 border-sky-400 font-semibold'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                }`}
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{autoRotate ? 'Auto-rotate: On' : 'Auto-rotate'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => controllerRef.current?.resetCamera()}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
+                aria-label="Reset 3D camera view"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Reset view</span>
+              </button>
+            </>
           )}
 
           <div
@@ -699,19 +1108,34 @@ export function ProteinViewer({
             aria-label="Interactive 3D amino-acid bead chain"
           />
           <p className="px-4 py-2 text-xs text-slate-600 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <span>Drag to rotate · Pinch or scroll to zoom · Tap any bead to inspect</span>
+            <span>
+              {isFolded
+                ? 'Simplified 3D fold: hydrophobic (nonpolar) beads tuck inward while polar & charged beads face outward toward water.'
+                : 'Drag to rotate · Pinch or scroll to zoom · Tap any bead to inspect'}
+            </span>
             <span>Switch to 2D View anytime if 3D feels slow</span>
           </p>
         </div>
       ) : (
-        <div className="p-5 sm:p-6 bg-slate-50/60">
+        <div className="p-5 sm:p-6 bg-slate-50/60 space-y-3">
           {webglUnavailable && (
-            <p className="text-xs text-slate-600 mb-3">
+            <p className="text-xs text-slate-600">
               Showing fast 2D view because WebGL 3D is unavailable on this browser.
             </p>
           )}
+          {isFolded && (
+            <p className="text-xs text-emerald-950 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+              <strong className="font-semibold">Simplified 2D fold:</strong> hydrophobic
+              (nonpolar) beads pull inward while polar and charged beads project outward
+              to interact with water.
+            </p>
+          )}
           <div
-            className="flex flex-wrap items-center gap-y-5 gap-x-2"
+            className={`flex flex-wrap items-center transition-all duration-500 ${
+              isFolded
+                ? 'justify-center max-w-lg mx-auto gap-y-2 gap-x-1 py-4 px-4 rounded-3xl bg-sky-50/60 border border-dashed border-sky-300'
+                : 'gap-y-5 gap-x-2'
+            }`}
             role="list"
             aria-label="2D amino-acid bead chain"
           >
@@ -719,37 +1143,71 @@ export function ProteinViewer({
               const visual = AMINO_GROUP_VISUALS[item.entry.group];
               const isSelected = selectedIndex === idx;
               const isChanged = changedIndices?.has(idx) ?? false;
+              const isStartBead = idx === 0;
+              const isFilterMatch =
+                filterActive && (highlightedIndices?.has(idx) ?? false);
+              const isDimmed = filterActive && !isFilterMatch && !isSelected;
+
               return (
                 <div
                   key={`${item.codonIndex}-${item.codon}-${idx}`}
                   className="flex items-center"
                   role="listitem"
                 >
-                  <button
-                    type="button"
-                    onClick={() => onSelectBead(isSelected ? null : idx)}
-                    className={`group flex flex-col items-center justify-center min-w-[74px] min-h-[74px] px-2.5 py-2 rounded-full border-2 transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
-                      visual.bgClass
-                    } ${visual.textClass} ${
-                      isSelected
-                        ? 'ring-4 ring-sky-500/40 border-slate-900 scale-105'
-                        : isChanged
-                          ? 'ring-4 ring-amber-400/60 border-slate-900'
-                          : visual.borderClass
+                  <div
+                    className={`flex flex-col items-center transition-all duration-200 ${
+                      isDimmed ? 'opacity-35 scale-95' : 'opacity-100'
                     }`}
-                    aria-pressed={isSelected}
-                    aria-label={`Position ${item.codonIndex}: ${item.entry.name} (${item.entry.three}, ${item.entry.one}), codon ${item.codon}`}
                   >
-                    <span className="text-sm font-bold leading-tight">
-                      {item.entry.three} ({item.entry.one})
+                    <span
+                      className={`text-[10px] font-bold tracking-tight mb-1 h-3.5 leading-none ${
+                        isFilterMatch
+                          ? 'text-sky-700'
+                          : isStartBead
+                            ? 'text-emerald-800'
+                            : 'text-transparent select-none'
+                      }`}
+                    >
+                      {isFilterMatch
+                        ? isStartBead
+                          ? 'START · MATCH'
+                          : 'MATCH'
+                        : isStartBead
+                          ? 'START'
+                          : '·'}
                     </span>
-                    <span className="font-mono text-[11px] opacity-90 mt-0.5 tabular-nums">
-                      {item.codon}
-                    </span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelectBead(isSelected ? null : idx)}
+                      className={`group flex flex-col items-center justify-center min-w-[74px] min-h-[74px] px-2.5 py-2 rounded-full border-2 transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
+                        visual.bgClass
+                      } ${visual.textClass} ${
+                        isFilterMatch
+                          ? 'ring-4 ring-sky-500/75 border-slate-950 scale-105 shadow-md'
+                          : isSelected
+                            ? 'ring-4 ring-sky-500/40 border-slate-900 scale-105'
+                            : isChanged
+                              ? 'ring-4 ring-amber-400/60 border-slate-900'
+                              : isStartBead
+                                ? 'ring-4 ring-emerald-400/60 border-emerald-900'
+                                : visual.borderClass
+                      }`}
+                      aria-pressed={isSelected}
+                      aria-label={`${isStartBead ? 'Start codon, ' : ''}${isFilterMatch ? 'Filter match, ' : ''}Position ${item.codonIndex}: ${item.entry.name} (${item.entry.three}, ${item.entry.one}), codon ${item.codon}`}
+                    >
+                      <span className="text-sm font-bold leading-tight">
+                        {item.entry.three} ({item.entry.one})
+                      </span>
+                      <span className="font-mono text-[11px] opacity-90 mt-0.5 tabular-nums">
+                        {item.codon}
+                      </span>
+                    </button>
+                  </div>
                   {(idx < aminoAcids.length - 1 || (reachedStopCodon && stopCodon)) && (
                     <span
-                      className="w-4 h-1 bg-slate-400 mx-0.5 rounded-full shrink-0"
+                      className={`w-4 h-1 bg-slate-400 mx-0.5 mt-4 rounded-full shrink-0 transition-opacity ${
+                        filterActive ? 'opacity-40' : 'opacity-100'
+                      }`}
                       aria-hidden="true"
                     />
                   )}
@@ -759,14 +1217,27 @@ export function ProteinViewer({
 
             {reachedStopCodon && stopCodon && (
               <div
-                className="flex flex-col items-center justify-center min-w-[68px] min-h-[68px] px-2.5 py-2 rounded-xl border-2 border-red-600 bg-slate-800 text-white"
+                className={`flex flex-col items-center transition-all duration-200 ${
+                  filterActive && !highlightStop
+                    ? 'opacity-35 scale-95'
+                    : filterActive && highlightStop
+                      ? 'scale-105'
+                      : ''
+                }`}
                 role="listitem"
                 aria-label={`Stop codon ${stopCodon.codon}`}
               >
-                <span className="text-xs font-bold leading-tight">Stop (*)</span>
-                <span className="font-mono text-[11px] text-red-200 mt-0.5">
-                  {stopCodon.codon}
+                <span className="text-[10px] font-bold tracking-tight mb-1 h-3.5 leading-none text-red-700">
+                  {filterActive && highlightStop ? 'STOP · MATCH' : 'STOP'}
                 </span>
+                <div className="flex flex-col items-center justify-center min-w-[78px] min-h-[74px] px-2 py-1.5 rounded-2xl border-2 border-red-400 ring-4 ring-red-500/45 shadow-[0_0_16px_rgba(239,68,68,0.55)] bg-[repeating-linear-gradient(-45deg,#1e293b_0px,#1e293b_7px,#b91c1c_7px,#b91c1c_14px)] text-white">
+                  <div className="flex flex-col items-center rounded-lg bg-slate-950/85 border border-red-400/50 px-2 py-1">
+                    <span className="text-xs font-bold leading-tight">Stop (*)</span>
+                    <span className="font-mono text-[11px] text-red-200 mt-0.5 tabular-nums">
+                      {stopCodon.codon}
+                    </span>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -827,6 +1298,13 @@ export function ProteinViewer({
               <span>{AMINO_GROUP_VISUALS[group].label}</span>
             </span>
           ))}
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="w-3.5 h-3.5 rounded-xs border border-red-500 ring-2 ring-red-400/45 bg-[repeating-linear-gradient(-45deg,#1e293b_0px,#1e293b_3px,#b91c1c_3px,#b91c1c_6px)]"
+              aria-hidden="true"
+            />
+            <span>Stop codon</span>
+          </span>
         </div>
       </div>
     </div>

@@ -1,0 +1,252 @@
+import { useState } from 'react';
+import { ArrowDown, CheckCircle2, HelpCircle } from 'lucide-react';
+import {
+  PRACTICE_SCENARIOS,
+  type CurriculumLevel,
+  type PracticeScenario,
+} from '../biology.ts';
+
+interface PracticeMissionsProps {
+  activeScenarioId: string | null;
+  solvedIds: ReadonlySet<string>;
+  isActiveSolvedNow: boolean;
+  onSelectScenario: (scenario: PracticeScenario) => void;
+}
+
+type LevelFilter = 'all' | CurriculumLevel;
+
+export function PracticeMissions({
+  activeScenarioId,
+  solvedIds,
+  isActiveSolvedNow,
+  onSelectScenario,
+}: PracticeMissionsProps) {
+  const [filter, setFilter] = useState<LevelFilter>('all');
+  const [showHint, setShowHint] = useState(false);
+
+  const visibleScenarios =
+    filter === 'all'
+      ? PRACTICE_SCENARIOS
+      : PRACTICE_SCENARIOS.filter((s) => s.level === filter);
+
+  const activeScenario =
+    PRACTICE_SCENARIOS.find((s) => s.id === activeScenarioId) ?? null;
+
+  const solvedCount = solvedIds.size;
+  const totalCount = PRACTICE_SCENARIOS.length;
+
+  const handleSelect = (scenario: PracticeScenario) => {
+    setShowHint(false);
+    onSelectScenario(scenario);
+  };
+
+  return (
+    <section
+      id="scenarios"
+      aria-labelledby="scenarios-heading"
+      className="scroll-mt-20 space-y-5"
+    >
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="max-w-2xl">
+          <h2
+            id="scenarios-heading"
+            className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight"
+          >
+            Guided Practice Scenarios
+          </h2>
+          <p className="text-sm text-slate-600 mt-1 leading-relaxed">
+            Learn by practising real human genetics and modern biotechnology cases aligned
+            to high school (AP Biology Unit 6, NGSS) and college molecular biology. Load a
+            mission, inspect the highlighted start codon, and complete the target edit in
+            Mutation Mode.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <span className="text-xs font-semibold text-slate-700 tabular-nums">
+            {solvedCount} of {totalCount} solved
+          </span>
+
+          <div
+            className="inline-flex items-center p-1 bg-slate-200/80 rounded-lg"
+            role="group"
+            aria-label="Filter scenarios by curriculum level"
+          >
+            {(
+              [
+                { id: 'all', label: 'All (6)' },
+                { id: 'high-school', label: 'High School / AP' },
+                { id: 'college', label: 'College / Clinical' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id)}
+                aria-pressed={filter === tab.id}
+                className={`min-h-[44px] px-3 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 ${
+                  filter === tab.id
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Progress bar */}
+      <div
+        className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden"
+        role="progressbar"
+        aria-valuenow={solvedCount}
+        aria-valuemin={0}
+        aria-valuemax={totalCount}
+        aria-label="Practice scenarios completed"
+      >
+        <div
+          className="h-full bg-emerald-600 transition-all duration-200"
+          style={{ width: `${(solvedCount / totalCount) * 100}%` }}
+        />
+      </div>
+
+      {/* Scenario Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {visibleScenarios.map((scenario) => {
+          const isActive = scenario.id === activeScenarioId;
+          const isSolved = solvedIds.has(scenario.id);
+          return (
+            <button
+              key={scenario.id}
+              type="button"
+              onClick={() => handleSelect(scenario)}
+              aria-pressed={isActive}
+              className={`text-left flex flex-col justify-between gap-3 p-4 rounded-xl border transition-colors min-h-[124px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
+                isActive
+                  ? 'bg-sky-50/70 border-sky-600 ring-1 ring-sky-600/20'
+                  : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/70'
+              }`}
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                  <span className="truncate">
+                    {scenario.geneTag} · {scenario.standards}
+                  </span>
+                  {isSolved && (
+                    <span className="inline-flex items-center gap-1 text-emerald-800 font-semibold shrink-0">
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Solved</span>
+                    </span>
+                  )}
+                </div>
+
+                <h3 className="text-base font-bold text-slate-900 leading-snug">
+                  {scenario.title}
+                </h3>
+
+                <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                  {scenario.missionPrompt}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+                <span className="text-slate-500">
+                  {scenario.level === 'high-school'
+                    ? 'High School / AP Bio'
+                    : 'College / Clinical'}
+                </span>
+                <span
+                  className={`font-semibold ${
+                    isActive ? 'text-sky-800' : 'text-slate-700'
+                  }`}
+                >
+                  {isActive ? 'Active mission' : 'Load scenario →'}
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Active Mission Brief */}
+      {activeScenario && (
+        <div
+          className={`rounded-xl border p-4 sm:p-5 space-y-3.5 transition-colors ${
+            isActiveSolvedNow || solvedIds.has(activeScenario.id)
+              ? 'bg-emerald-50/70 border-emerald-400'
+              : 'bg-white border-sky-300'
+          }`}
+          role="region"
+          aria-label="Active practice mission"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div className="space-y-1 max-w-3xl">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                <span className="font-semibold text-slate-900">
+                  Active mission: {activeScenario.title}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{activeScenario.geneTag}</span>
+                <span aria-hidden="true">·</span>
+                <span>{activeScenario.standards}</span>
+              </div>
+
+              <p className="text-sm sm:text-base font-semibold text-slate-950 leading-relaxed">
+                {activeScenario.missionPrompt}
+              </p>
+
+              {activeScenario.sequenceNote && (
+                <p className="text-xs text-slate-600">{activeScenario.sequenceNote}</p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowHint((v) => !v)}
+                aria-expanded={showHint}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
+              >
+                <HelpCircle className="w-4 h-4" aria-hidden="true" />
+                <span>{showHint ? 'Hide hint' : 'Show hint'}</span>
+              </button>
+
+              <a
+                href="#mutate"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 text-xs font-semibold text-white bg-sky-700 rounded-lg hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+              >
+                <span>Practice in Mutation Mode</span>
+                <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          {showHint && (
+            <p className="text-xs sm:text-sm text-slate-800 bg-white/90 border border-slate-200 rounded-lg px-3.5 py-2.5">
+              <strong className="font-semibold text-slate-950">Hint: </strong>
+              {activeScenario.hint}
+            </p>
+          )}
+
+          {(isActiveSolvedNow || solvedIds.has(activeScenario.id)) && (
+            <div className="rounded-lg bg-white border border-emerald-300 px-4 py-3 space-y-1">
+              <div className="flex items-center gap-2 text-sm font-bold text-emerald-900">
+                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                <span>
+                  {isActiveSolvedNow
+                    ? 'Mission complete! You recreated the target mutation.'
+                    : 'Mission solved — Modern Biology Takeaway'}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-800 leading-relaxed">
+                {activeScenario.modernBiologyNote}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

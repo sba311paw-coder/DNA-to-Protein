@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, FileText, RotateCcw } from 'lucide-react';
 import {
   BETA_GLOBIN_START,
   DNA_BASES,
@@ -8,6 +8,7 @@ import {
   type DnaBase,
   type MutationComparison,
   type MutationOperation,
+  type PracticeScenario,
   type TranslationResult,
 } from '../biology.ts';
 import { AMINO_GROUP_VISUALS, BASE_STYLES, MUTATION_STYLES } from '../theme.ts';
@@ -15,6 +16,10 @@ import { AMINO_GROUP_VISUALS, BASE_STYLES, MUTATION_STYLES } from '../theme.ts';
 interface MutationSectionProps {
   dna: string;
   originalTranslation: TranslationResult;
+  activeScenario?: PracticeScenario | null;
+  isScenarioSolvedNow?: boolean;
+  onComparisonChange?: (comparison: MutationComparison | null) => void;
+  onOpenReport?: () => void;
 }
 
 type EditTool = 'substitute' | 'insert' | 'delete';
@@ -143,7 +148,14 @@ function ProteinCompareChain({
   );
 }
 
-export function MutationSection({ dna, originalTranslation }: MutationSectionProps) {
+export function MutationSection({
+  dna,
+  originalTranslation,
+  activeScenario,
+  isScenarioSolvedNow = false,
+  onComparisonChange,
+  onOpenReport,
+}: MutationSectionProps) {
   const [tool, setTool] = useState<EditTool>('substitute');
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [operation, setOperation] = useState<MutationOperation | null>(null);
@@ -164,6 +176,10 @@ export function MutationSection({ dna, originalTranslation }: MutationSectionPro
       return null;
     }
   }, [dna, operation]);
+
+  useEffect(() => {
+    onComparisonChange?.(comparison);
+  }, [comparison, onComparisonChange]);
 
   const handleBaseTap = (index: number) => {
     if (tool === 'delete') {
@@ -267,6 +283,38 @@ export function MutationSection({ dna, originalTranslation }: MutationSectionPro
         </div>
       </div>
 
+      {/* Active practice mission live tracker inside Mutation Mode */}
+      {activeScenario && activeScenario.dna === dna && (
+        <div
+          className={`rounded-xl border px-4 py-3.5 space-y-2 transition-colors ${
+            isScenarioSolvedNow
+              ? 'bg-emerald-50 border-emerald-400 text-emerald-950'
+              : 'bg-sky-50/70 border-sky-300 text-slate-900'
+          }`}
+          role="status"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold">
+              {isScenarioSolvedNow ? (
+                <span className="inline-flex items-center gap-1.5 text-emerald-900">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                  <span>Mission complete: {activeScenario.title}</span>
+                </span>
+              ) : (
+                `Active practice mission: ${activeScenario.title}`
+              )}
+            </span>
+            <span className="text-slate-600">{activeScenario.standards}</span>
+          </div>
+
+          <p className="text-xs sm:text-sm leading-relaxed">
+            {isScenarioSolvedNow
+              ? activeScenario.modernBiologyNote
+              : activeScenario.missionPrompt}
+          </p>
+        </div>
+      )}
+
       {/* Interactive tap-to-mutate workbench */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
         {/* Mode segmented buttons */}
@@ -329,6 +377,9 @@ export function MutationSection({ dna, originalTranslation }: MutationSectionPro
           {dna.split('').map((base, idx) => {
             const style = BASE_STYLES[base];
             const isSelected = selectedSlot === idx;
+            const inStartCodon =
+              startIdx !== -1 && idx >= startIdx && idx < startIdx + 3;
+            const isBeforeStart = startIdx !== -1 && idx < startIdx;
             const codonNum =
               startIdx !== -1 && idx >= startIdx
                 ? Math.floor((idx - startIdx) / 3) + 1
@@ -338,8 +389,22 @@ export function MutationSection({ dna, originalTranslation }: MutationSectionPro
 
             return (
               <div key={idx} className="flex flex-col items-center">
-                <span className="text-[10px] font-mono text-slate-500 h-4 leading-4 tabular-nums">
-                  {isCodonStart && codonNum !== null ? `C${codonNum}` : ''}
+                <span
+                  className={`text-[10px] font-mono h-4 leading-4 tabular-nums ${
+                    isCodonStart && codonNum === 1
+                      ? 'text-emerald-800 font-bold'
+                      : isBeforeStart && idx === 0
+                        ? 'text-slate-400'
+                        : 'text-slate-500'
+                  }`}
+                >
+                  {isCodonStart && codonNum === 1
+                    ? 'START'
+                    : isCodonStart && codonNum !== null
+                      ? `C${codonNum}`
+                      : isBeforeStart && idx === 0
+                        ? "5'UTR"
+                        : ''}
                 </span>
                 <button
                   type="button"
@@ -347,15 +412,23 @@ export function MutationSection({ dna, originalTranslation }: MutationSectionPro
                   className={`min-w-[44px] min-h-[44px] flex flex-col items-center justify-center rounded-lg border font-mono transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-sky-600 ${
                     isSelected
                       ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-sky-500/40'
-                      : `${style.bg} ${style.text} ${style.border} hover:brightness-95`
+                      : inStartCodon
+                        ? 'bg-emerald-100 text-emerald-950 border-emerald-500 ring-1 ring-emerald-400/50 hover:bg-emerald-200/80'
+                        : isBeforeStart
+                          ? `${style.bg} ${style.text} ${style.border} opacity-65 hover:opacity-100`
+                          : `${style.bg} ${style.text} ${style.border} hover:brightness-95`
                   }`}
-                  aria-label={`Base ${idx + 1}: ${base}${codonNum ? `, codon ${codonNum}` : ''}`}
+                  aria-label={`Base ${idx + 1}: ${base}${inStartCodon ? ', start codon ATG' : codonNum ? `, codon ${codonNum}` : ', before start codon'}`}
                   aria-pressed={isSelected}
                 >
                   <span className="text-sm font-bold leading-none">{base}</span>
                   <span
                     className={`text-[10px] tabular-nums mt-0.5 ${
-                      isSelected ? 'text-slate-300' : 'text-slate-500'
+                      isSelected
+                        ? 'text-slate-300'
+                        : inStartCodon
+                          ? 'text-emerald-800 font-semibold'
+                          : 'text-slate-500'
                     }`}
                   >
                     {idx + 1}
@@ -421,13 +494,25 @@ export function MutationSection({ dna, originalTranslation }: MutationSectionPro
               }`}
               role="status"
             >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-base font-bold" aria-hidden="true">
-                  {MUTATION_STYLES[comparison.classification].symbol}
-                </span>
-                <span className="text-base font-bold">
-                  Result: {comparison.label}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-base font-bold" aria-hidden="true">
+                    {MUTATION_STYLES[comparison.classification].symbol}
+                  </span>
+                  <span className="text-base font-bold">
+                    Result: {comparison.label}
+                  </span>
+                </div>
+                {onOpenReport && (
+                  <button
+                    type="button"
+                    onClick={onOpenReport}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 text-xs font-semibold text-slate-900 bg-white/90 border border-slate-300 rounded-lg hover:bg-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
+                  >
+                    <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Add to Lab Report</span>
+                  </button>
+                )}
               </div>
               <p className="text-sm leading-relaxed">{comparison.summary}</p>
               {comparison.sickleCellNote && (
