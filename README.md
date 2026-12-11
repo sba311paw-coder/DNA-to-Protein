@@ -14,7 +14,7 @@ Every protein in your body is built from instructions written in DNA. This free 
 4. **Change one letter and see what happens.** Sometimes nothing changes. Sometimes one bead swaps, which is how a single change causes sickle cell disease. Sometimes the chain stops early.
 5. **Test yourself** with a quick quiz, practice missions and a matching game.
 
-**Open it in your browser:** [Live app](LIVE_APP_LINK). No download, no account and no ads. It works on phones, tablets and laptops.
+**Open it in your browser:** [Live app](https://sba311paw-coder.github.io/DNA-to-Protein/). No download, no account and no ads. It works on phones, tablets and laptops.
 
 Made for high school and college biology students and their teachers. It fits AP Biology Unit 6, Gene Expression.
 
