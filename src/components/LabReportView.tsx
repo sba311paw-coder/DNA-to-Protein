@@ -134,7 +134,7 @@ export function LabReportView({
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
                   placeholder="Optional name"
-                  className="flex-1 min-h-[36px] px-2 py-1 text-sm text-slate-900 border-b border-slate-300 focus:border-sky-600 focus:outline-none print:placeholder:text-transparent"
+                  className="flex-1 min-h-[44px] px-2 py-1 text-sm text-slate-900 border-b border-slate-300 focus:border-sky-600 focus:outline-none print:placeholder:text-transparent"
                 />
               </label>
               <label className="flex items-center gap-2">
@@ -146,7 +146,7 @@ export function LabReportView({
                   value={classPeriod}
                   onChange={(e) => setClassPeriod(e.target.value)}
                   placeholder="Optional class"
-                  className="flex-1 min-h-[36px] px-2 py-1 text-sm text-slate-900 border-b border-slate-300 focus:border-sky-600 focus:outline-none print:placeholder:text-transparent"
+                  className="flex-1 min-h-[44px] px-2 py-1 text-sm text-slate-900 border-b border-slate-300 focus:border-sky-600 focus:outline-none print:placeholder:text-transparent"
                 />
               </label>
             </div>
@@ -244,8 +244,31 @@ export function LabReportView({
                   </div>
                 </div>
 
-                {/* Codon-by-codon table */}
-                <div className="overflow-x-auto">
+                {/* Stacked codon breakdown on small phones (no sideways scroll) */}
+                <div className="sm:hidden print:hidden space-y-2">
+                  {translation.codons.map((c) => (
+                    <div
+                      key={`${c.codonIndex}-${c.rnaStartIndex}`}
+                      className="rounded-lg border border-slate-200 p-2.5 text-xs space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                          #{c.codonIndex} · DNA {c.dnaCodon} → mRNA {c.codon}
+                        </span>
+                        <span className="font-mono text-slate-700">
+                          {c.entry.three} ({c.entry.one})
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-slate-600">
+                        <span className="font-medium text-slate-900">{c.entry.name}</span>
+                        <span>{AMINO_GROUP_VISUALS[c.entry.group].label}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Codon-by-codon table (sm+ and print) */}
+                <div className="hidden sm:block print:block">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-slate-300 text-slate-600">

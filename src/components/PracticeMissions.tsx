@@ -68,7 +68,7 @@ export function PracticeMissions({
           </span>
 
           <div
-            className="inline-flex items-center p-1 bg-slate-200/80 rounded-lg"
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/80 rounded-lg"
             role="group"
             aria-label="Filter scenarios by curriculum level"
           >
@@ -84,7 +84,7 @@ export function PracticeMissions({
                 type="button"
                 onClick={() => setFilter(tab.id)}
                 aria-pressed={filter === tab.id}
-                className={`min-h-[44px] px-3 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 ${
+                className={`min-h-[44px] min-w-[44px] px-3 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 ${
                   filter === tab.id
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -207,7 +207,7 @@ export function PracticeMissions({
                 type="button"
                 onClick={() => setShowHint((v) => !v)}
                 aria-expanded={showHint}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
               >
                 <HelpCircle className="w-4 h-4" aria-hidden="true" />
                 <span>{showHint ? 'Hide hint' : 'Show hint'}</span>
@@ -215,7 +215,7 @@ export function PracticeMissions({
 
               <a
                 href="#mutate"
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 text-xs font-semibold text-white bg-sky-700 rounded-lg hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 text-xs font-semibold text-white bg-sky-700 rounded-lg hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
               >
                 <span>Practice in Mutation Mode</span>
                 <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />

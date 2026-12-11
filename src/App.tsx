@@ -171,7 +171,7 @@ export default function App() {
   );
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<0.5 | 1 | 2>(1);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(false);
 
   // Sync transcription count cleanly whenever valid DNA changes
   const activeDna = validation.valid ? validation.cleaned : '';
@@ -412,45 +412,45 @@ export default function App() {
       <div className={`flex-1 flex flex-col ${showLabReport ? 'print:hidden' : ''}`}>
       {/* Top Bar: strict 3-zone single-row contract */}
       <header className="sticky top-0 z-30 bg-white/95 border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
           <a
             href="#input"
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+            className="inline-flex items-center min-h-[44px] min-w-[44px] text-base sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
           >
             DNA to Protein Lab
           </a>
 
           <nav
             aria-label="Lab sections"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
+            className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium text-slate-600"
           >
             <a
               href="#scenarios"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
               Scenarios
             </a>
             <a
               href="#input"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
               Input
             </a>
             <a
               href="#transcribe"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
               Transcribe
             </a>
             <a
               href="#translate"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
               Translate
             </a>
             <a
               href="#mutate"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-1 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
               Mutate
             </a>
@@ -459,7 +459,7 @@ export default function App() {
           <div className="flex items-center shrink-0">
             <a
               href="#quiz"
-              className="inline-flex items-center justify-center min-h-[44px] px-4 text-sm font-semibold text-white bg-sky-700 rounded-lg hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-3.5 sm:px-4 text-sm font-semibold text-white bg-sky-700 rounded-lg hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
             >
               Quick Check
             </a>
@@ -1114,8 +1114,8 @@ export default function App() {
                       <dd className="text-xl font-bold font-mono tabular-nums text-slate-950">
                         pH {proteinProps.isoelectricPoint.toFixed(2)}
                       </dd>
-                      <p className="text-xs text-slate-500">
-                        pH where the chain has zero net charge ·{' '}
+                      <div className="text-xs text-slate-500">
+                        <p>pH where the chain has zero net charge</p>
                         <button
                           type="button"
                           onClick={() => {
@@ -1126,11 +1126,11 @@ export default function App() {
                                 ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                             }, 50);
                           }}
-                          className="font-semibold text-sky-700 hover:text-sky-900 underline underline-offset-2"
+                          className="inline-flex items-center min-h-[44px] min-w-[44px] px-2 -ml-2 text-xs font-semibold text-sky-700 hover:text-sky-900 underline underline-offset-2 rounded-md focus-visible:outline-2 focus-visible:outline-sky-600"
                         >
                           View pKa table
                         </button>
-                      </p>
+                      </div>
                     </div>
                   </dl>
                 </div>
@@ -1290,7 +1290,7 @@ export default function App() {
                                         }}
                                         aria-pressed={isExactFilterTarget}
                                         title={`Highlight all ${entry.name} (${entry.three}) residues in the protein chain`}
-                                        className={`flex items-center justify-between min-h-[34px] px-1.5 py-1 rounded border text-left transition-colors focus-visible:outline-2 focus-visible:outline-sky-600 ${
+                                        className={`flex items-center justify-between min-h-[44px] min-w-[44px] px-2 py-1.5 rounded border text-left transition-colors focus-visible:outline-2 focus-visible:outline-sky-600 ${
                                           isExactFilterTarget
                                             ? 'bg-sky-700 text-white border-sky-800 font-bold'
                                             : isActiveCodon
@@ -1360,7 +1360,7 @@ export default function App() {
       <footer className="border-t border-slate-200 bg-white mt-12">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
           <span>DNA to Protein Lab v0.1 · Standard genetic code</span>
-          <span>Offline-ready · No accounts, no tracking · MIT License</span>
+          <span>Works without a network connection once loaded · No accounts, no tracking · MIT License</span>
         </div>
       </footer>
       </div>

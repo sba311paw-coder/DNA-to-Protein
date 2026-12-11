@@ -1184,19 +1184,19 @@ export const PRACTICE_SCENARIOS: readonly PracticeScenario[] = [
   },
   {
     id: 'cftr-g542x',
-    title: 'Cystic Fibrosis Premature Stop',
-    geneTag: 'CFTR · Exon 12 G542X',
+    title: 'Cystic Fibrosis-Style Premature Stop',
+    geneTag: 'CFTR · NBD1 LSGGQR (Gly550)',
     level: 'college',
     standards: 'College Molecular Bio · Clinical Variants',
     dna: 'ATGCTGAGTGGAGGTCAACGA',
     sequenceNote:
-      'Human CFTR NBD1 ABC-signature region around Gly542 (Leu-Ser-Gly-Gly-Gln-Arg) with an opening ATG start codon.',
+      "Human CFTR NBD1 LSGGQR signature (residues 548 to 553: Leu-Ser-Gly-Gly-Gln-Arg) with an opening ATG start codon so translation begins in frame. Codon 4 (GGA) is Gly550.",
     missionPrompt:
-      'Model the Class I cystic fibrosis mutation G542X: turn Codon 4 (GGA, Gly) into a TGA stop codon by substituting base #10 (G → T).',
-    hint: 'Choose "Change 1 letter", tap base #10 (the first G of C4 GGA), then tap T to create TGA (UGA in mRNA).',
+      "Model the same kind of premature stop change as the common cystic fibrosis G542X mutation (a GGA glycine codon turned into a TGA stop): in CFTR's LSGGQR signature (residues 548 to 553), change Codon 4 (GGA, Gly550) to TGA by substituting base #10 (G → T).",
+    hint: 'Choose "Change 1 letter", tap base #10 (the first G of Codon 4 GGA, Gly550 in CFTR’s LSGGQR signature), then tap T to turn GGA into a TGA stop codon (UGA in mRNA), modeling the same GGA → TGA change as G542X.',
     targetClassification: 'nonsense',
     modernBiologyNote:
-      'Converting GGA into UGA truncates the CFTR chloride channel mid-protein and triggers nonsense-mediated mRNA decay (NMD). Current translational research explores readthrough compounds and CRISPR base/prime editing to rescue premature termination codons.',
+      "Turning Codon 4 (GGA, Gly550 in CFTR's LSGGQR signature, residues 548 to 553) into UGA models the same kind of nonsense change as the common Class I cystic fibrosis mutation G542X (a GGA glycine codon turned into a TGA stop). Premature stop codons truncate the CFTR chloride channel mid-protein and trigger nonsense-mediated mRNA decay (NMD); translational research explores readthrough compounds and CRISPR base/prime editing to rescue them.",
   },
   {
     id: 'frameshift-lab',
@@ -1294,10 +1294,11 @@ export const MUTATION_QUIZ_CHALLENGES: readonly MutationQuizChallenge[] = [
   },
   {
     id: 'mq-6',
-    title: 'CFTR exon 12 (G542X) clinical variant',
+    title: 'Cystic Fibrosis-Style Premature Stop',
     dna: 'ATGCTGAGTGGAGGTCAACGA',
     operation: { type: 'substitute', index: 9, newBase: 'T' },
-    editDescription: 'Base #10 changed from G to T (codon 4: GGA → TGA)',
+    editDescription:
+      "CFTR LSGGQR signature (residues 548 to 553): base #10 changed from G to T (codon 4, Gly550: GGA → TGA), modeling the same GGA → TGA premature stop change as G542X",
   },
 ] as const;
 

@@ -96,14 +96,14 @@ export function AminoFilterBar({
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
             placeholder="Search amino acid, 1-letter code, or codon (e.g. Glu, E, GAG, stop)"
-            className="w-full min-h-[44px] pl-9 pr-10 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg placeholder:text-slate-400 focus:outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-600/20"
+            className="w-full min-h-[44px] pl-9 pr-12 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg placeholder:text-slate-400 focus:outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-600/20"
           />
           {query.length > 0 && (
             <button
               type="button"
               onClick={() => onQueryChange('')}
               aria-label="Clear search query"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+              className="absolute right-0 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-sky-600"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -153,7 +153,7 @@ export function AminoFilterBar({
                 type="button"
                 onClick={() => onGroupFilterChange(opt.id)}
                 aria-pressed={active}
-                className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-600 ${
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-600 ${
                   active
                     ? 'bg-slate-900 text-white border-slate-900'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -228,7 +228,7 @@ export function AminoFilterBar({
                   }
                 }}
                 aria-pressed={isChipActive}
-                className={`inline-flex items-center gap-1.5 min-h-[34px] px-2.5 text-xs font-mono font-semibold rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-sky-600 ${
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 text-xs font-mono font-semibold rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-sky-600 ${
                   isChipActive
                     ? 'bg-sky-700 text-white border-sky-800'
                     : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'

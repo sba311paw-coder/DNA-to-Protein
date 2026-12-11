@@ -1,16 +1,40 @@
-# DNA to Protein Lab (v0.1)
+<p align="center">
+  <img src="banner.png" width="100%" alt="DNA to Protein Lab: the DNA ATG GTG CAT CTG is copied into the mRNA AUG GUG CAU CUG, then read into the protein chain Met, Val, His, Leu.">
+</p>
 
-A free, offline-ready browser lab for high school and college biology students and teachers. Enter a DNA coding strand, watch transcription build the matching mRNA step by step, translate codons into a 3D or 2D amino-acid bead chain, explore single-base mutations side by side, and check your understanding with a 5-question quiz.
+# DNA to Protein Lab
 
-No install, no account, no API keys, no AI calls, and no network requests after the page loads.
+**See how your cells turn a DNA recipe into a protein, one letter at a time.**
 
-## What it does
+Every protein in your body is built from instructions written in DNA. This free lab lets you watch that happen on your screen.
+
+1. **Type a DNA strand**, or pick an example, like the start of a human hemoglobin gene.
+2. **Watch it get copied into mRNA.** Each T becomes a U.
+3. **Watch the protein get built.** Every three letters (a codon) stand for one amino acid, shown as a colored bead you can spin in 3D.
+4. **Change one letter and see what happens.** Sometimes nothing changes. Sometimes one bead swaps, which is how a single change causes sickle cell disease. Sometimes the chain stops early.
+5. **Test yourself** with a quick quiz, practice missions and a matching game.
+
+**Open it in your browser:** [Live app](LIVE_APP_LINK). No download, no account and no ads. It works on phones, tablets and laptops.
+
+Made for high school and college biology students and their teachers. It fits AP Biology Unit 6, Gene Expression.
+
+## What it does (in detail)
 
 1. **DNA Input**: Accepts a `5' → 3'` DNA coding strand (upper or lower case, spaces ignored), validates that only `A`, `C`, `G`, and `T` are used, shows the complementary `3' → 5'` template strand below, and includes 4 ready examples (including the human beta-globin start).
-2. **Transcription**: Steps through copying DNA into mRNA (`T` becomes `U`) with Play, Pause, Step, Finish, and Reset controls.
-3. **Translation**: Starts at the first `AUG` codon, reads triplets with the standard 64-codon genetic code, stops at `UAA`, `UAG`, or `UGA`, and displays colored 3D beads (Three.js) labeled with 3-letter and 1-letter amino-acid names. Includes a fast **2D View** switch for slower devices.
+2. **Transcription**: Steps through copying DNA into mRNA (`T` becomes `U`) with Play, Pause, Step, Finish, and Reset controls (plus optional base chimes that start muted).
+3. **Translation**: Starts at the first `AUG` codon, reads triplets with the standard 64-codon genetic code, stops at `UAA`, `UAG`, or `UGA`, and displays colored 3D beads (Three.js, loaded lazily on demand) labeled with 3-letter and 1-letter amino-acid names. Includes a fast **2D View** switch and automatic 2D fallback for slower devices.
 4. **Mutation Mode**: Tap any DNA base to substitute, insert, or delete a single letter. Compares the original and mutated proteins side by side and classifies the change as **Silent**, **Missense**, **Nonsense**, or **Frameshift** (including a sickle cell **E6V** note on human beta-globin codon 7 `GAG → GTG`).
 5. **Quick Check**: 5 multiple-choice questions with plain-language explanations.
+
+## Extra activities
+
+- **Practice missions**: 6 guided high school (AP Biology / NGSS) and college genetics scenarios with live completion tracking and hints.
+- **Mutation quiz**: Diagnose silent, missense, nonsense, and frameshift edits from highlighted DNA/mRNA diffs across 6 curated cases plus random practice cases.
+- **tRNA matching**: Inspect antiparallel `3' → 5'` anticodon pairing and hydrogen bonds (A↔U: 2, G↔C: 3) or match bases hands-on in Practice Match mode.
+- **Ribosome slides**: Step or animate the ribosome codon by codon along the mRNA as the polypeptide chain assembles.
+- **Amino acid pKa table**: Reference table of `pKa1`, `pKa2`, ionizable side-chain `pKaR` values, free `pI`, and charge at pH 7.4 linked to the chain highlighter.
+- **GC content**: Live GC/AT stability meter alongside a purines (`A+G`) vs. pyrimidines (`C+T`) composition chart and sparkline.
+- **Lab report**: Printable / save-as-PDF summary sheet covering the DNA/mRNA strands, codon-by-codon protein breakdown, and active mutation comparison.
 
 ## How to use it
 

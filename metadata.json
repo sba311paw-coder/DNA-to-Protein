@@ -2,5 +2,5 @@
   "name": "DNA to Protein Lab",
   "description": "Interactive browser biology lab where students transcribe DNA into mRNA, translate codons into a 3D or 2D amino-acid protein chain, explore single-base mutations, and take a 5-question check.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

@@ -85,7 +85,7 @@ export function AminoAcidPkaTable({
                 type="button"
                 onClick={() => setFilter('all')}
                 aria-pressed={filter === 'all'}
-                className={`min-h-[38px] px-3 text-xs font-semibold rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-sky-600 ${
+                className={`min-h-[44px] min-w-[44px] px-3 text-xs font-semibold rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-sky-600 ${
                   filter === 'all'
                     ? 'bg-slate-900 text-white border-slate-900'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -97,7 +97,7 @@ export function AminoAcidPkaTable({
                 type="button"
                 onClick={() => setFilter('ionizable')}
                 aria-pressed={filter === 'ionizable'}
-                className={`min-h-[38px] px-3 text-xs font-semibold rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-sky-600 ${
+                className={`min-h-[44px] min-w-[44px] px-3 text-xs font-semibold rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-sky-600 ${
                   filter === 'ionizable'
                     ? 'bg-slate-900 text-white border-slate-900'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -110,7 +110,7 @@ export function AminoAcidPkaTable({
                   type="button"
                   onClick={() => setFilter('in-protein')}
                   aria-pressed={filter === 'in-protein'}
-                  className={`min-h-[38px] px-3 text-xs font-semibold rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-sky-600 ${
+                  className={`min-h-[44px] min-w-[44px] px-3 text-xs font-semibold rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-sky-600 ${
                     filter === 'in-protein'
                       ? 'bg-sky-700 text-white border-sky-800'
                       : 'bg-sky-50 text-sky-900 border-sky-200 hover:bg-sky-100'
@@ -140,8 +140,97 @@ export function AminoAcidPkaTable({
             row to spotlight it on the chain.
           </p>
 
-          {/* Responsive Table */}
-          <div className="overflow-x-auto border border-slate-200 rounded-lg">
+          {/* Stacked cards on mobile (no horizontal scrolling on 360px phones) */}
+          <div className="md:hidden space-y-2">
+            {filteredEntries.map((entry) => {
+              const count = countsInChain.get(entry.one) ?? 0;
+              const inChain = count > 0;
+              const visual = AMINO_GROUP_VISUALS[entry.group];
+              const isHighlighted =
+                activeQuery.trim().toLowerCase() === entry.three.toLowerCase();
+
+              return (
+                <button
+                  key={entry.one}
+                  type="button"
+                  onClick={() => onHighlightAmino?.(isHighlighted ? '' : entry.three)}
+                  aria-pressed={isHighlighted}
+                  className={`w-full min-h-[44px] text-left rounded-lg border p-3 space-y-2 transition-colors focus-visible:outline-2 focus-visible:outline-sky-600 ${
+                    isHighlighted
+                      ? 'bg-sky-100/90 border-sky-400'
+                      : inChain
+                        ? 'bg-sky-50/55 border-sky-200 hover:bg-sky-100/60'
+                        : 'bg-white border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-2">
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full shrink-0 ${visual.swatchClass}`}
+                        aria-hidden="true"
+                      />
+                      <span className="font-semibold text-slate-900">{entry.name}</span>
+                      <span className="font-mono text-slate-600">
+                        {entry.three} ({entry.one})
+                      </span>
+                      {inChain && (
+                        <span className="font-mono text-[10px] font-bold text-sky-900 bg-sky-100 border border-sky-300 px-1.5 py-0.5 rounded tabular-nums">
+                          ×{count}
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-slate-600">{visual.label}</span>
+                  </div>
+
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-slate-700">
+                    <div>
+                      <dt className="inline text-slate-500 font-sans">pK<sub>a1</sub>: </dt>
+                      <dd className="inline">{entry.pka1.toFixed(1)}</dd>
+                    </div>
+                    <div>
+                      <dt className="inline text-slate-500 font-sans">pK<sub>a2</sub>: </dt>
+                      <dd className="inline">{entry.pka2.toFixed(1)}</dd>
+                    </div>
+                    <div>
+                      <dt className="inline text-slate-500 font-sans">pK<sub>a</sub>R: </dt>
+                      <dd className="inline">
+                        {entry.pkaR !== null ? (
+                          <span className="font-bold text-slate-950 bg-amber-50 border border-amber-200 px-1 rounded">
+                            {entry.pkaR.toFixed(1)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="inline text-slate-500 font-sans">Free pI: </dt>
+                      <dd className="inline">{entry.freePi.toFixed(2)}</dd>
+                    </div>
+                    <div className="col-span-2">
+                      <dt className="inline text-slate-500 font-sans">Charge (pH 7.4): </dt>
+                      <dd
+                        className={`inline ${
+                          entry.chargeAtPh74.startsWith('-')
+                            ? 'text-red-700 font-semibold'
+                            : entry.chargeAtPh74.startsWith('+')
+                              ? 'text-indigo-700 font-semibold'
+                              : entry.chargeAtPh74.includes('+1')
+                                ? 'text-indigo-700 font-medium'
+                                : 'text-slate-600'
+                        }`}
+                      >
+                        {entry.chargeAtPh74}
+                      </dd>
+                    </div>
+                  </dl>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden md:block border border-slate-200 rounded-lg overflow-hidden">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
@@ -183,7 +272,7 @@ export function AminoAcidPkaTable({
                             : 'bg-white hover:bg-slate-50'
                       }`}
                     >
-                      <td className="py-2 px-3 whitespace-nowrap">
+                      <td className="py-3 px-3">
                         <div className="flex items-center gap-2">
                           <span
                             className={`w-2.5 h-2.5 rounded-full shrink-0 ${visual.swatchClass}`}
@@ -202,16 +291,14 @@ export function AminoAcidPkaTable({
                           )}
                         </div>
                       </td>
-                      <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
-                        {visual.label}
-                      </td>
-                      <td className="py-2 px-3 font-mono text-right text-slate-700 tabular-nums">
+                      <td className="py-3 px-3 text-slate-700">{visual.label}</td>
+                      <td className="py-3 px-3 font-mono text-right text-slate-700 tabular-nums">
                         {entry.pka1.toFixed(1)}
                       </td>
-                      <td className="py-2 px-3 font-mono text-right text-slate-700 tabular-nums">
+                      <td className="py-3 px-3 font-mono text-right text-slate-700 tabular-nums">
                         {entry.pka2.toFixed(1)}
                       </td>
-                      <td className="py-2 px-3 font-mono text-right tabular-nums">
+                      <td className="py-3 px-3 font-mono text-right tabular-nums">
                         {entry.pkaR !== null ? (
                           <span className="font-bold text-slate-950 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
                             {entry.pkaR.toFixed(1)}
@@ -220,10 +307,10 @@ export function AminoAcidPkaTable({
                           <span className="text-slate-400">—</span>
                         )}
                       </td>
-                      <td className="py-2 px-3 font-mono text-right text-slate-700 tabular-nums">
+                      <td className="py-3 px-3 font-mono text-right text-slate-700 tabular-nums">
                         {entry.freePi.toFixed(2)}
                       </td>
-                      <td className="py-2 px-3 font-mono text-slate-700 whitespace-nowrap">
+                      <td className="py-3 px-3 font-mono text-slate-700">
                         <span
                           className={
                             entry.chargeAtPh74.startsWith('-')

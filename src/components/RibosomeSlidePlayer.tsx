@@ -7,10 +7,6 @@ import { AMINO_GROUP_VISUALS } from '../theme.ts';
 type SlideSpeed = 0.5 | 1 | 2;
 const SLIDE_SPEEDS: readonly SlideSpeed[] = [0.5, 1, 2] as const;
 
-const SLOT_WIDTH = 96;
-const SLOT_GAP = 8;
-const SLOT_STRIDE = SLOT_WIDTH + SLOT_GAP;
-
 interface RibosomeSlidePlayerProps {
   translation: TranslationResult;
   onActiveAminoChange?: (aminoIndex: number | null) => void;
@@ -28,7 +24,6 @@ export function RibosomeSlidePlayer({
   const [isSliding, setIsSliding] = useState(false);
   const [speed, setSpeed] = useState<SlideSpeed>(1);
   const [lastDna, setLastDna] = useState(translation.dna);
-  const trackScrollRef = useRef<HTMLDivElement | null>(null);
 
   // Reset ribosome cleanly when the DNA sequence changes
   if (translation.dna !== lastDna) {
@@ -70,16 +65,6 @@ export function RibosomeSlidePlayer({
       }
     }
   }, [safeIndex, isSliding, currentCodon]);
-
-  // Keep the sliding ribosome smoothly centered inside its horizontal track
-  useEffect(() => {
-    const container = trackScrollRef.current;
-    if (!container || totalCodons === 0) return;
-    const utrOffset = startIndex > 0 ? 72 : 0;
-    const targetCenter = utrOffset + safeIndex * SLOT_STRIDE + SLOT_WIDTH / 2;
-    const idealScrollLeft = Math.max(0, targetCenter - container.clientWidth / 2);
-    container.scrollTo({ left: idealScrollLeft, behavior: 'smooth' });
-  }, [safeIndex, totalCodons, startIndex]);
 
   if (!hasStartCodon || totalCodons === 0 || !currentCodon) {
     return null;
@@ -146,7 +131,7 @@ export function RibosomeSlidePlayer({
     <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
       {/* Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h3 className="text-sm font-bold text-slate-900">
             Ribosome Slide Animation (5&prime; &rarr; 3&prime;)
           </h3>
@@ -161,7 +146,7 @@ export function RibosomeSlidePlayer({
             <button
               type="button"
               onClick={handlePause}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 text-xs font-semibold text-white bg-sky-700 rounded-lg hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 text-xs font-semibold text-white bg-sky-700 rounded-lg hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
             >
               <Pause className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Pause</span>
@@ -170,7 +155,7 @@ export function RibosomeSlidePlayer({
             <button
               type="button"
               onClick={handlePlay}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 text-xs font-semibold text-white bg-sky-700 rounded-lg hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 text-xs font-semibold text-white bg-sky-700 rounded-lg hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
             >
               <Play className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{isAtEnd ? 'Replay Slide' : 'Slide Ribosome'}</span>
@@ -181,7 +166,7 @@ export function RibosomeSlidePlayer({
             type="button"
             onClick={handleStep}
             disabled={isAtEnd}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
           >
             <StepForward className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Step</span>
@@ -190,7 +175,7 @@ export function RibosomeSlidePlayer({
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
             aria-label="Reset ribosome to first AUG start codon"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -198,7 +183,7 @@ export function RibosomeSlidePlayer({
           </button>
 
           <div
-            className="inline-flex items-center p-1 bg-slate-200/80 rounded-lg"
+            className="inline-flex flex-wrap items-center p-1 bg-slate-200/80 rounded-lg"
             role="group"
             aria-label="Ribosome slide speed"
           >
@@ -208,7 +193,7 @@ export function RibosomeSlidePlayer({
                 type="button"
                 onClick={() => setSpeed(s)}
                 aria-pressed={speed === s}
-                className={`min-h-[36px] min-w-[40px] px-2 text-xs font-semibold font-mono tabular-nums rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 ${
+                className={`min-h-[44px] min-w-[44px] px-2.5 text-xs font-semibold font-mono tabular-nums rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600 ${
                   speed === s
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -232,7 +217,7 @@ export function RibosomeSlidePlayer({
               : 'bg-sky-50 border-sky-200 text-sky-950'
         }`}
       >
-        <div className="flex flex-wrap items-center gap-2 font-medium">
+        <div className="flex flex-wrap items-center gap-2 font-medium min-w-0">
           <span className="font-mono font-bold tabular-nums">
             Codon {currentCodon.codonIndex} of {totalCodons}:
           </span>
@@ -259,79 +244,88 @@ export function RibosomeSlidePlayer({
         </span>
       </div>
 
-      {/* Sliding Ribosome + mRNA Track */}
-      <div
-        ref={trackScrollRef}
-        className="overflow-x-auto pb-2 pt-1 rounded-lg bg-slate-50/80 border border-slate-200/80 px-3 sm:px-4"
-      >
-        <div className="inline-flex items-center min-w-max py-2">
-          {/* 5' label & optional skipped 5' UTR */}
-          <span className="font-mono text-xs font-semibold text-slate-500 mr-2 select-none">
-            5&prime;
-          </span>
-
-          {utrBases && (
-            <div
-              className="flex flex-col items-center justify-center mr-2 px-2 py-1.5 rounded-lg border border-dashed border-slate-300 bg-white text-slate-400"
-              title="5' UTR skipped before first AUG"
-            >
-              <span className="text-[10px] font-semibold leading-none">5&prime; UTR</span>
-              <span className="font-mono text-xs mt-1">{utrBases}</span>
-            </div>
-          )}
-
-          {/* Animated Ribosome Carriage + Codon Lane */}
-          <div className="relative flex flex-col">
-            {/* Large Ribosomal Subunit (slides smoothly above codons) */}
-            <div className="relative h-[62px] mb-1.5">
-              <motion.div
-                aria-hidden="true"
-                initial={false}
-                animate={{ x: safeIndex * SLOT_STRIDE }}
-                transition={{
-                  type: 'spring',
-                  stiffness: 250,
-                  damping: 26,
-                  mass: 0.9,
-                }}
-                className={`absolute top-0 left-0 w-[96px] h-[58px] rounded-t-[26px] rounded-b-lg border-2 shadow-md flex flex-col items-center justify-center px-1.5 transition-colors duration-300 ${largeSubunitClasses}`}
+      {/* Wrapping Ribosome + mRNA Codon Grid (never scrolls horizontally on 360px phones) */}
+      <div className="rounded-lg bg-slate-50/80 border border-slate-200/80 p-3 sm:p-4 space-y-3">
+        {/* Track endpoints & optional 5' UTR / leftover markers */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono font-semibold text-slate-500">
+              5&prime; &rarr; 3&prime; mRNA reading frame
+            </span>
+            {utrBases && (
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-dashed border-slate-300 bg-white font-mono text-[11px] text-slate-500"
+                title="5' UTR skipped before first AUG"
               >
-                <span className="text-[9px] uppercase tracking-wider font-semibold opacity-85 leading-none">
-                  {isStop ? 'Release' : 'Large 60S'}
-                </span>
-                <span className="text-xs font-bold leading-tight mt-0.5 truncate max-w-full">
-                  {isStop
-                    ? 'Stop (*)'
-                    : `${currentCodon.entry.three} (${currentCodon.entry.one})`}
-                </span>
-                <span className="font-mono text-[10px] opacity-90 leading-none mt-0.5">
-                  {isStop ? 'No tRNA' : `tRNA ${anticodon}`}
-                </span>
-              </motion.div>
-            </div>
+                <span>5&prime; UTR:</span>
+                <span className="break-all">{utrBases}</span>
+              </span>
+            )}
+          </div>
+          {leftoverBases && !reachedStopCodon && (
+            <span
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-300 bg-amber-50 font-mono text-[11px] font-semibold text-amber-900"
+              title="Incomplete trailing bases (fewer than 3)"
+            >
+              Leftover: +{leftoverBases}
+            </span>
+          )}
+        </div>
 
-            {/* mRNA Codon Ribbon Track */}
-            <div className="relative flex items-center gap-2 py-1">
-              {/* Continuous mRNA backbone strand behind codon tiles */}
+        {/* Wrapping codon track with smooth spring-gliding Large 60S & Small 40S subunits */}
+        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-x-2 gap-y-4">
+          {codons.map((c, idx) => {
+            const isActive = idx === safeIndex;
+            const isTranslated = idx < safeIndex;
+            const isStartCodon = idx === 0;
+            const isStopCodon = c.entry.isStop;
+
+            return (
               <div
-                className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1.5 bg-slate-300 rounded-full"
-                aria-hidden="true"
-              />
+                key={`${c.codonIndex}-${c.rnaStartIndex}`}
+                className="flex flex-col items-stretch min-w-0"
+              >
+                {/* Large 60S Ribosomal Subunit lane */}
+                <div className="h-[58px] mb-1.5 flex items-end justify-center">
+                  {isActive && (
+                    <motion.div
+                      layoutId="ribosome-large-subunit"
+                      aria-hidden="true"
+                      transition={{
+                        type: 'spring',
+                        stiffness: 260,
+                        damping: 26,
+                        mass: 0.9,
+                      }}
+                      className={`w-full h-[56px] rounded-t-[22px] rounded-b-lg border-2 shadow-md flex flex-col items-center justify-center px-1 transition-colors duration-300 ${largeSubunitClasses}`}
+                    >
+                      <span className="text-[9px] uppercase tracking-wider font-semibold opacity-85 leading-none">
+                        {isStop ? 'Release' : 'Large 60S'}
+                      </span>
+                      <span className="text-[11px] font-bold leading-tight mt-0.5 truncate max-w-full">
+                        {isStop
+                          ? 'Stop (*)'
+                          : `${currentCodon.entry.three} (${currentCodon.entry.one})`}
+                      </span>
+                      <span className="font-mono text-[10px] opacity-90 leading-none mt-0.5 truncate max-w-full">
+                        {isStop ? 'No tRNA' : `tRNA ${anticodon}`}
+                      </span>
+                    </motion.div>
+                  )}
+                </div>
 
-              {codons.map((c, idx) => {
-                const isActive = idx === safeIndex;
-                const isTranslated = idx < safeIndex;
-                const isStartCodon = idx === 0;
-                const isStopCodon = c.entry.isStop;
-
-                return (
+                {/* mRNA Codon Tile (always >= 44x44px) */}
+                <div className="relative flex items-center">
+                  <div
+                    className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1 bg-slate-300 rounded-full"
+                    aria-hidden="true"
+                  />
                   <button
-                    key={`${c.codonIndex}-${c.rnaStartIndex}`}
                     type="button"
                     onClick={() => handleJumpToCodon(idx)}
                     aria-current={isActive ? 'step' : undefined}
                     aria-label={`Slide ribosome to codon ${c.codonIndex}: ${c.codon} (${c.entry.name})`}
-                    className={`relative z-10 w-[96px] min-h-[54px] shrink-0 rounded-lg border-2 px-2 py-1.5 flex flex-col items-center justify-center transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
+                    className={`relative z-10 w-full min-w-[44px] min-h-[54px] rounded-lg border-2 px-1.5 py-1.5 flex flex-col items-center justify-center transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                       isActive
                         ? isStopCodon
                           ? 'bg-red-50 border-red-600 ring-2 ring-red-400/50 shadow-sm scale-[1.03]'
@@ -354,48 +348,35 @@ export function RibosomeSlidePlayer({
                           ? `C${c.codonIndex} · STOP`
                           : `C${c.codonIndex}`}
                     </span>
-                    <span className="font-mono text-sm font-bold tracking-widest mt-1 text-slate-950">
+                    <span className="font-mono text-sm font-bold tracking-wider mt-1 text-slate-950">
                       {c.codon}
                     </span>
                   </button>
-                );
-              })}
-            </div>
+                </div>
 
-            {/* Small Ribosomal Subunit (slides in lockstep beneath codons) */}
-            <div className="relative h-[30px] mt-1.5">
-              <motion.div
-                aria-hidden="true"
-                initial={false}
-                animate={{ x: safeIndex * SLOT_STRIDE }}
-                transition={{
-                  type: 'spring',
-                  stiffness: 250,
-                  damping: 26,
-                  mass: 0.9,
-                }}
-                className={`absolute top-0 left-0 w-[96px] h-[26px] rounded-b-[18px] rounded-t-md border flex items-center justify-center transition-colors duration-300 ${smallSubunitClasses}`}
-              >
-                <span className="text-[10px] font-semibold tracking-tight">
-                  Small 40S
-                </span>
-              </motion.div>
-            </div>
-          </div>
-
-          {leftoverBases && !reachedStopCodon && (
-            <div
-              className="flex flex-col items-center justify-center ml-2 px-2 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900"
-              title="Incomplete trailing bases (fewer than 3)"
-            >
-              <span className="text-[10px] font-semibold leading-none">Leftover</span>
-              <span className="font-mono text-xs font-bold mt-1">+{leftoverBases}</span>
-            </div>
-          )}
-
-          <span className="font-mono text-xs font-semibold text-slate-500 ml-2 select-none">
-            3&prime;
-          </span>
+                {/* Small 40S Ribosomal Subunit lane */}
+                <div className="h-[28px] mt-1.5 flex items-start justify-center">
+                  {isActive && (
+                    <motion.div
+                      layoutId="ribosome-small-subunit"
+                      aria-hidden="true"
+                      transition={{
+                        type: 'spring',
+                        stiffness: 260,
+                        damping: 26,
+                        mass: 0.9,
+                      }}
+                      className={`w-full h-[26px] rounded-b-[16px] rounded-t-md border flex items-center justify-center transition-colors duration-300 ${smallSubunitClasses}`}
+                    >
+                      <span className="text-[10px] font-semibold tracking-tight">
+                        Small 40S
+                      </span>
+                    </motion.div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
