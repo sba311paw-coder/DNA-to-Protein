@@ -224,7 +224,7 @@ const CURATED_UNIPROT_ANNOTATIONS: Record<string, CuratedProteinAnnotation> = {
     ],
     variants: [
       {
-        hgvs: 'p.Gly542Ter (G542X) / LSGGQR Gly550*',
+        hgvs: 'LSGGQR region (Gly550), same GGA→TGA change as G542X',
         residue: 550,
         chain: 'A',
         condition: 'Cystic fibrosis (Class I premature stop)',
