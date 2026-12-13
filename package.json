@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx src/biology.test.ts"
+    "test": "tsx src/biology.test.ts && tsx src/geneticCode.test.ts"
   },
   "dependencies": {
     "3dmol": "^3.0.0",

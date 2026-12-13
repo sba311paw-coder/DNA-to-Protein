@@ -262,6 +262,24 @@ const TEMPLATE_COMPLEMENT: Record<DnaBase, DnaBase> = {
   G: 'C',
 };
 
+/** Longest DNA strand (in bases) the lab accepts from typing or pasting. */
+export const MAX_DNA_LENGTH = 10000;
+
+/**
+ * Cut typed or pasted DNA text after MAX_DNA_LENGTH bases (spaces and line breaks don't count).
+ */
+export function limitDnaInput(raw: string): { text: string; truncated: boolean } {
+  let bases = 0;
+  for (let i = 0; i < raw.length; i += 1) {
+    if (/\s/.test(raw[i])) continue;
+    bases += 1;
+    if (bases > MAX_DNA_LENGTH) {
+      return { text: raw.slice(0, i), truncated: true };
+    }
+  }
+  return { text: raw, truncated: false };
+}
+
 /**
  * Clean and validate a DNA coding strand (5' -> 3').
  * Accepts upper or lower case and ignores spaces.
@@ -937,6 +955,31 @@ export function compareMutation(
     };
   }
 
+  // An edit that changes or deletes a base of the original start ATG (or splits it)
+  // loses the start, even if a later ATG now takes over translation.
+  if (original.hasStartCodon) {
+    const atgStart = original.startIndex;
+    const touchesStartCodon =
+      operation.type === 'insert'
+        ? operation.index > atgStart && operation.index < atgStart + 3
+        : operation.index >= atgStart && operation.index < atgStart + 3;
+    if (touchesStartCodon && mutated.startIndex !== atgStart) {
+      return {
+        originalDna,
+        mutatedDna,
+        operation,
+        original,
+        mutated,
+        classification: 'start-lost',
+        label: 'Start codon lost',
+        summary: mutated.hasStartCodon
+          ? `This edit broke the original start codon (ATG), so translation does not begin there. The ribosome would only start at the next ATG (position ${mutated.startPosition1Based}), if at all.`
+          : 'Changing the start codon (ATG) prevented translation from starting.',
+        firstDiffAminoAcidIndex: 0,
+      };
+    }
+  }
+
   // Indel (1-base insert or delete): check whether it hits the translated coding region
   if (operation.type === 'insert' || operation.type === 'delete') {
     const codingStart = original.startIndex;
@@ -1044,10 +1087,14 @@ export function compareMutation(
   }
 
   // Substitution changed an amino acid (or turned a stop codon into an amino acid) -> Missense
+  const originalStop = original.stopCodon;
   if (
-    original.reachedStopCodon &&
-    !mutated.reachedStopCodon &&
-    mutated.aminoAcids.length > original.aminoAcids.length
+    originalStop &&
+    operation.type === 'substitute' &&
+    operation.index >= originalStop.rnaStartIndex &&
+    operation.index < originalStop.rnaStartIndex + 3 &&
+    mutated.codons[originalStop.codonIndex - 1] &&
+    !mutated.codons[originalStop.codonIndex - 1].entry.isStop
   ) {
     return {
       originalDna,
@@ -1079,6 +1126,11 @@ export function compareMutation(
     sickleCellNote,
     firstDiffAminoAcidIndex,
   };
+}
+
+/** True when a comparison is the sickle cell change (E6V) on the beta-globin example. */
+export function isSickleCellMutation(comparison: MutationComparison | null): boolean {
+  return Boolean(comparison?.classification === 'missense' && comparison.sickleCellNote);
 }
 
 export interface QuizQuestion {
