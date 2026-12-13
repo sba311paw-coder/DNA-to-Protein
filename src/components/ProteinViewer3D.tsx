@@ -18,6 +18,7 @@ export interface ProteinViewer3DProps {
   compact?: boolean;
   autoRotate: boolean;
   isFolded: boolean;
+  isDark?: boolean;
   resetSignal: number;
   isSoftwareGl: boolean;
   onWebglUnavailable: () => void;
@@ -31,6 +32,7 @@ function createLabelSprite(
   subText: string,
   accentHex: string,
   isHighlighted: boolean,
+  isDark: boolean,
   maxAnisotropy: number,
 ): THREE.Sprite {
   const canvas = document.createElement('canvas');
@@ -57,19 +59,27 @@ function createLabelSprite(
     ctx.quadraticCurveTo(x, y, x + r, y);
     ctx.closePath();
 
-    ctx.fillStyle = isHighlighted ? '#0F172A' : '#FFFFFF';
+    ctx.fillStyle = isHighlighted
+      ? '#0F172A'
+      : isDark
+        ? '#1E293B'
+        : '#FFFFFF';
     ctx.fill();
     ctx.lineWidth = isHighlighted ? 6 : 4;
-    ctx.strokeStyle = isHighlighted ? '#0284C7' : accentHex;
+    ctx.strokeStyle = isHighlighted ? '#38BDF8' : accentHex;
     ctx.stroke();
 
-    ctx.fillStyle = isHighlighted ? '#FFFFFF' : '#0F172A';
+    ctx.fillStyle = isHighlighted || isDark ? '#F8FAFC' : '#0F172A';
     ctx.font = '700 34px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(primaryText, canvas.width / 2, 44);
 
-    ctx.fillStyle = isHighlighted ? '#BAE6FD' : '#475569';
+    ctx.fillStyle = isHighlighted
+      ? '#BAE6FD'
+      : isDark
+        ? '#94A3B8'
+        : '#475569';
     ctx.font = '600 22px "IBM Plex Mono", monospace';
     ctx.fillText(subText, canvas.width / 2, 78);
   }
@@ -191,9 +201,11 @@ interface ThreeSceneController {
     highlightedIndices?: ReadonlySet<number>,
     highlightStop?: boolean,
     filterActive?: boolean,
+    darkMode?: boolean,
   ) => void;
   setAutoRotate: (enabled: boolean) => void;
   setFolded: (folded: boolean) => void;
+  setDarkMode: (dark: boolean) => void;
   resetCamera: () => void;
   dispose: () => void;
 }
@@ -211,6 +223,7 @@ export default function ProteinViewer3D({
   compact = false,
   autoRotate,
   isFolded,
+  isDark = false,
   resetSignal,
   isSoftwareGl,
   onWebglUnavailable,
@@ -225,6 +238,8 @@ export default function ProteinViewer3D({
   autoRotateRef.current = autoRotate;
   const isFoldedRef = useRef(isFolded);
   isFoldedRef.current = isFolded;
+  const isDarkRef = useRef(isDark);
+  isDarkRef.current = isDark;
 
   // Mount Three.js scene once
   useEffect(() => {
@@ -255,9 +270,10 @@ export default function ProteinViewer3D({
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
+    const initialDark = isDarkRef.current;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf1f5f9);
-    scene.fog = new THREE.Fog(0xf1f5f9, 22, 54);
+    scene.background = new THREE.Color(initialDark ? 0x0f172a : 0xf1f5f9);
+    scene.fog = new THREE.Fog(initialDark ? 0x0f172a : 0xf1f5f9, 22, 54);
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
@@ -273,7 +289,11 @@ export default function ProteinViewer3D({
     const camera = new THREE.PerspectiveCamera(42, initialW / initialH, 0.1, 100);
     camera.position.set(0, 2.2, 10.5);
 
-    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0xcbd5e1, 0.9);
+    const hemiLight = new THREE.HemisphereLight(
+      initialDark ? 0x38bdf8 : 0xe0f2fe,
+      initialDark ? 0x1e293b : 0xcbd5e1,
+      initialDark ? 0.75 : 0.9,
+    );
     scene.add(hemiLight);
 
     const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
@@ -298,7 +318,7 @@ export default function ProteinViewer3D({
 
     const floorGeo = new THREE.PlaneGeometry(60, 60);
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
+      color: initialDark ? 0x1e293b : 0xe2e8f0,
       roughness: 0.92,
       metalness: 0.0,
     });
@@ -309,16 +329,18 @@ export default function ProteinViewer3D({
     scene.add(floor);
 
     const stageRingsGroup = new THREE.Group();
+    const ringMaterials: THREE.MeshBasicMaterial[] = [];
     const ringRadii = [3.6, 6.8, 10.2];
     for (const r of ringRadii) {
       const dialGeo = new THREE.RingGeometry(r - 0.03, r + 0.03, 72);
       const dialMat = new THREE.MeshBasicMaterial({
-        color: 0xcbd5e1,
+        color: initialDark ? 0x334155 : 0xcbd5e1,
         side: THREE.DoubleSide,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1,
       });
+      ringMaterials.push(dialMat);
       const dialMesh = new THREE.Mesh(dialGeo, dialMat);
       dialMesh.rotation.x = -Math.PI / 2;
       dialMesh.position.y = -1.62;
@@ -522,6 +544,7 @@ export default function ProteinViewer3D({
       highlightSet,
       hlStop = false,
       isFilterOn = false,
+      darkMode = isDarkRef.current,
     ) => {
       disposeObject3D(chainGroup);
       chainGroup.clear();
@@ -696,6 +719,7 @@ export default function ProteinViewer3D({
           isStartBead ? `START · ${item.codon}` : `#${item.codonIndex} · ${item.codon}`,
           isFilterMatch ? '#0284C7' : isStartBead ? '#059669' : visual.hex,
           isSelected || isChanged || isFilterMatch,
+          darkMode,
           maxAniso,
         );
         if (isDimmed && labelSprite.material instanceof THREE.SpriteMaterial) {
@@ -793,6 +817,7 @@ export default function ProteinViewer3D({
           `STOP · ${stopItem.codon}`,
           '#DC2626',
           isFilterOn && hlStop,
+          darkMode,
           maxAniso,
         );
         if (stopDimmed && stopSprite.material instanceof THREE.SpriteMaterial) {
@@ -834,6 +859,20 @@ export default function ProteinViewer3D({
       requestRender();
     };
 
+    const setDarkMode = (dark: boolean) => {
+      const bgHex = dark ? 0x0f172a : 0xf1f5f9;
+      scene.background = new THREE.Color(bgHex);
+      scene.fog = new THREE.Fog(bgHex, 22, 54);
+      floorMat.color.setHex(dark ? 0x1e293b : 0xe2e8f0);
+      for (const mat of ringMaterials) {
+        mat.color.setHex(dark ? 0x334155 : 0xcbd5e1);
+      }
+      hemiLight.color.setHex(dark ? 0x38bdf8 : 0xe0f2fe);
+      hemiLight.groundColor.setHex(dark ? 0x1e293b : 0xcbd5e1);
+      hemiLight.intensity = dark ? 0.75 : 0.9;
+      requestRender();
+    };
+
     const resetCamera = () => {
       chainGroup.rotation.y = 0;
       camera.position.copy(defaultCameraPos);
@@ -868,6 +907,7 @@ export default function ProteinViewer3D({
       rebuild,
       setAutoRotate: setAutoRotateMode,
       setFolded: setFoldedMode,
+      setDarkMode,
       resetCamera,
       dispose,
     };
@@ -881,6 +921,7 @@ export default function ProteinViewer3D({
       highlightedIndices,
       highlightStop,
       filterActive,
+      isDarkRef.current,
     );
 
     return () => {
@@ -901,6 +942,7 @@ export default function ProteinViewer3D({
       highlightedIndices,
       highlightStop,
       filterActive,
+      isDark,
     );
   }, [
     aminoAcids,
@@ -911,7 +953,12 @@ export default function ProteinViewer3D({
     highlightedIndices,
     highlightStop,
     filterActive,
+    isDark,
   ]);
+
+  useEffect(() => {
+    controllerRef.current?.setDarkMode(isDark);
+  }, [isDark]);
 
   useEffect(() => {
     controllerRef.current?.setAutoRotate(autoRotate);

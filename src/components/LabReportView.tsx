@@ -1,12 +1,17 @@
-import { useEffect, useState } from 'react';
-import { Printer, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Download, Printer, X } from 'lucide-react';
 import {
   calculateGcContent,
+  calculateProteinProperties,
+  compareRestrictionSites,
+  findRestrictionSites,
   formatProteinOne,
   formatProteinThree,
+  simulateRestrictionDigest,
   type MutationComparison,
   type TranslationResult,
 } from '../biology.ts';
+import { downloadLabReportPdf } from '../pdfExport.ts';
 import { AMINO_GROUP_VISUALS, MUTATION_STYLES } from '../theme.ts';
 
 interface LabReportViewProps {
@@ -40,6 +45,9 @@ export function LabReportView({
 }: LabReportViewProps) {
   const [studentName, setStudentName] = useState('');
   const [classPeriod, setClassPeriod] = useState('');
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfSaved, setPdfSaved] = useState(false);
+  const pdfTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -48,7 +56,12 @@ export function LabReportView({
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (pdfTimerRef.current !== null) {
+        window.clearTimeout(pdfTimerRef.current);
+      }
+    };
   }, [onClose]);
 
   const formattedDate = new Intl.DateTimeFormat(undefined, {
@@ -60,10 +73,60 @@ export function LabReportView({
   const proteinThree = formatProteinThree(translation);
   const proteinOne = formatProteinOne(translation);
   const gcStats = calculateGcContent(translation.dna);
+  const proteinProps = useMemo(
+    () =>
+      translation.hasStartCodon
+        ? calculateProteinProperties(translation.aminoAcids)
+        : null,
+    [translation],
+  );
+  const restrictionSites = useMemo(
+    () => findRestrictionSites(translation.dna),
+    [translation.dna],
+  );
+  const digestFragments = useMemo(
+    () =>
+      restrictionSites.length > 0
+        ? simulateRestrictionDigest(translation.dna, restrictionSites)
+        : [],
+    [translation.dna, restrictionSites],
+  );
+  const rflpDiff = useMemo(() => {
+    if (!mutationComparison) return null;
+    const diff = compareRestrictionSites(
+      mutationComparison.originalDna,
+      mutationComparison.mutatedDna,
+    );
+    return diff.lost.length > 0 || diff.gained.length > 0 ? diff : null;
+  }, [mutationComparison]);
+
+  const handleDownloadPdf = async () => {
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      await downloadLabReportPdf({
+        translation,
+        sequenceTitle,
+        mutationComparison,
+        studentName,
+        classPeriod,
+      });
+      setPdfSaved(true);
+      if (pdfTimerRef.current !== null) {
+        window.clearTimeout(pdfTimerRef.current);
+      }
+      pdfTimerRef.current = window.setTimeout(() => {
+        setPdfSaved(false);
+        pdfTimerRef.current = null;
+      }, 2200);
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/50 overflow-y-auto p-4 sm:p-6 print:static print:inset-auto print:bg-white print:p-0 print:overflow-visible"
+      className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-slate-950/75 overflow-y-auto p-4 sm:p-6 print:static print:inset-auto print:bg-white print:p-0 print:overflow-visible"
       role="dialog"
       aria-modal="true"
       aria-labelledby="lab-report-title"
@@ -73,28 +136,47 @@ export function LabReportView({
     >
       <div className="max-w-4xl mx-auto space-y-4 print:max-w-none print:space-y-0">
         {/* Screen-only action bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 shadow-sm print:hidden">
           <div>
-            <p className="text-sm font-semibold text-slate-900">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Printable Lab Report Preview
             </p>
-            <p className="text-xs text-slate-600">
-              Optionally add your name or class below, then print or save as PDF.
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Optionally add your name or class below, then download a PDF or print.
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={isExportingPdf}
+              aria-live="polite"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 text-sm font-semibold text-white bg-sky-700 rounded-lg hover:bg-sky-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+            >
+              {pdfSaved ? (
+                <>
+                  <Check className="w-4 h-4" aria-hidden="true" />
+                  <span>PDF saved</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-4 h-4" aria-hidden="true" />
+                  <span>{isExportingPdf ? 'Building PDF...' : 'Download PDF'}</span>
+                </>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 text-sm font-semibold text-white bg-sky-700 rounded-lg hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
             >
               <Printer className="w-4 h-4" aria-hidden="true" />
-              <span>Print / Save PDF</span>
+              <span>Print</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-600"
             >
               <X className="w-4 h-4" aria-hidden="true" />
               <span>Close</span>
@@ -207,6 +289,27 @@ export function LabReportView({
                   )}
                 </span>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-1 items-baseline">
+                <span className="font-semibold text-slate-700">Restriction sites:</span>
+                <span className="text-slate-800">
+                  {restrictionSites.length > 0 ? (
+                    <>
+                      {restrictionSites
+                        .map(
+                          (s) =>
+                            `${s.enzyme.name} (${s.enzyme.cutNotation} at bp ${s.startPosition1Based})`,
+                        )
+                        .join(', ')}{' '}
+                      <span className="text-slate-500 font-mono text-xs tabular-nums">
+                        · Digest: {digestFragments.map((f) => `${f.lengthBp} bp`).join(' + ')}
+                      </span>
+                    </>
+                  ) : (
+                    'None matched in 16-enzyme library'
+                  )}
+                </span>
+              </div>
             </div>
           </section>
 
@@ -242,6 +345,17 @@ export function LabReportView({
                       )
                     </span>
                   </div>
+                  {proteinProps && (
+                    <div className="sm:col-span-2 pt-2 border-t border-slate-200 text-xs text-slate-700 tabular-nums">
+                      <strong>Biophysical summary:</strong> {proteinProps.residueCount} residues ·{' '}
+                      {proteinProps.molecularWeightDa >= 1000
+                        ? `${proteinProps.molecularWeightKda.toFixed(2)} kDa`
+                        : `${proteinProps.molecularWeightDa.toFixed(1)} Da`}{' '}
+                      · Est. pI {proteinProps.isoelectricPoint.toFixed(2)} · Net charge (pH 7.4):{' '}
+                      {proteinProps.netChargeAtPh74 > 0 ? '+' : ''}
+                      {proteinProps.netChargeAtPh74.toFixed(2)}
+                    </div>
+                  )}
                 </div>
 
                 {/* Stacked codon breakdown on small phones (no sideways scroll) */}
@@ -318,13 +432,7 @@ export function LabReportView({
 
             {mutationComparison ? (
               <div className="space-y-3 text-xs sm:text-sm">
-                <div
-                  className={`rounded-lg border px-3.5 py-2.5 space-y-1 ${
-                    MUTATION_STYLES[mutationComparison.classification].bg
-                  } ${MUTATION_STYLES[mutationComparison.classification].border} ${
-                    MUTATION_STYLES[mutationComparison.classification].text
-                  }`}
-                >
+                <div className="rounded-lg border border-slate-300 bg-slate-50 text-slate-900 px-3.5 py-2.5 space-y-1">
                   <div className="font-bold">
                     {MUTATION_STYLES[mutationComparison.classification].symbol}{' '}
                     Classification: {mutationComparison.label}
@@ -336,6 +444,15 @@ export function LabReportView({
                   {mutationComparison.sickleCellNote && (
                     <p className="text-xs sm:text-sm font-medium pt-1 border-t border-amber-300/60">
                       {mutationComparison.sickleCellNote}
+                    </p>
+                  )}
+                  {rflpDiff && (
+                    <p className="text-xs sm:text-sm pt-1 border-t border-slate-200">
+                      <strong>RFLP site impact:</strong>{' '}
+                      {rflpDiff.lost.length > 0 &&
+                        `Destroyed ${rflpDiff.lost.map((s) => `${s.enzyme.name} (${s.matchedSequence})`).join(', ')}. `}
+                      {rflpDiff.gained.length > 0 &&
+                        `Created ${rflpDiff.gained.map((s) => `${s.enzyme.name} (${s.matchedSequence})`).join(', ')}.`}
                     </p>
                   )}
                 </div>

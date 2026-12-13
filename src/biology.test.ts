@@ -1,19 +1,49 @@
 import assert from 'node:assert/strict';
 import {
   AMINO_ACID_PKA_TABLE,
+  BETA_GLOBIN_START,
   CODON_TABLE,
   MUTATION_QUIZ_CHALLENGES,
+  RESTRICTION_DEMO_DNA,
+  SICKLE_CELL_MUTATED,
   calculateGcContent,
+  calculateProteinProperties,
   calculatePurinePyrimidineStats,
   compareMutation,
+  compareRestrictionSites,
+  findRestrictionSites,
   formatProteinThree,
   generateRandomMutationChallenge,
   getBasePairHydrogenBonds,
   getRnaAnticodon,
   matchesCodonFilter,
+  simulateRestrictionDigest,
   translateDna,
   validateDnaStrand,
 } from './biology.ts';
+import {
+  MOLECULAR_STRUCTURES,
+  MUTATION_COMPARISON_PAIRS,
+  STRUCTURE_STAGES,
+  buildAlphaFoldApiUrl,
+  buildMolstarEmbedUrl,
+  buildOfflineBdnaPdb,
+  buildOfflineFallbackPdbForStructure,
+  buildOfflinePeptidePdb,
+  buildOfflineTrnaPdb,
+  buildRcsbDownloadUrl,
+  getRecommendedStructureId,
+  getStructureById,
+  mapLabCodonToStructureResidue,
+  normalizeExternalStructureId,
+} from './molecularStructures.ts';
+import {
+  TRNA_PHE_1EHZ_DOT_BRACKET,
+  TRNA_PHE_1EHZ_SEQUENCE,
+  computeRna2DLayout,
+  foldRnaSecondaryStructure,
+  parseDotBracketStructure,
+} from './rnaFolding.ts';
 
 interface TestCase {
   name: string;
@@ -272,6 +302,184 @@ const tests: TestCase[] = [
         assert.notEqual(rnd.id, 'mq-1');
         const cmp = compareMutation(rnd.dna, rnd.operation);
         assert.ok(validClasses.has(cmp.classification));
+      }
+    },
+  },
+  {
+    name: 'Expanded GC meter & translation properties: duplex H-bonds, Tm, group breakdown, and net charge at pH 7.4',
+    run: () => {
+      const gc = calculateGcContent('ATGGCCTAA');
+      // 4 GC * 3 + 5 AT * 2 = 22 H-bonds; Wallace Tm = 2*5 + 4*4 = 26 °C
+      assert.equal(gc.totalHydrogenBonds, 22);
+      assert.equal(gc.estimatedTmC, 26);
+
+      const betaGlobin = translateDna('ATGGTGCATCTGACTCCTGAGGAGAAG');
+      const props = calculateProteinProperties(betaGlobin.aminoAcids);
+      assert.ok(props !== null);
+      assert.equal(props.residueCount, 9);
+      // Met(np), Val(np), His(basic), Leu(np), Thr(polar), Pro(np), Glu(acidic), Glu(acidic), Lys(basic)
+      assert.deepEqual(props.groupCounts, {
+        nonpolar: 4,
+        polar: 1,
+        acidic: 2,
+        basic: 2,
+      });
+      assert.equal(props.chargedCount, 4);
+      assert.ok(Math.abs(props.hydrophobicPercent - (4 / 9) * 100) < 0.001);
+      // At pH 7.4, 2 Glu (-2) + 1 Lys (+1) + ~0.11 His + termini (~-0.06) -> slightly negative
+      assert.ok(props.netChargeAtPh74 < 0 && props.netChargeAtPh74 > -2);
+    },
+  },
+  {
+    name: 'Restriction sites & virtual digest: detects MstII/DdeI sickle cell RFLP loss and MCS cloning cutters',
+    run: () => {
+      const hbbSites = findRestrictionSites(BETA_GLOBIN_START);
+      const hbbNames = hbbSites.map((s) => s.enzyme.id);
+      assert.ok(hbbNames.includes('mstii'));
+      assert.ok(hbbNames.includes('ddei'));
+
+      // Sickle cell E6V (GAG -> GTG) abolishes both MstII and DdeI sites
+      const rflp = compareRestrictionSites(BETA_GLOBIN_START, SICKLE_CELL_MUTATED);
+      const lostIds = rflp.lost.map((s) => s.enzyme.id);
+      assert.ok(lostIds.includes('mstii'));
+      assert.ok(lostIds.includes('ddei'));
+      assert.equal(rflp.gained.length, 0);
+
+      // Short starter gene ATGGCCTAA has HaeIII (GG^CC) at index 2 -> cut at 4 -> 4 bp + 5 bp
+      const shortSites = findRestrictionSites('ATGGCCTAA');
+      assert.equal(shortSites.length, 1);
+      assert.equal(shortSites[0].enzyme.name, 'HaeIII');
+      const shortFrags = simulateRestrictionDigest('ATGGCCTAA', shortSites);
+      assert.deepEqual(
+        shortFrags.map((f) => f.lengthBp),
+        [4, 5],
+      );
+
+      // Cloning site demo contains BamHI, EcoRI, HindIII, HaeIII, and MboI
+      const demoSites = findRestrictionSites(RESTRICTION_DEMO_DNA);
+      const demoIds = new Set(demoSites.map((s) => s.enzyme.id));
+      assert.ok(demoIds.has('bamhi'));
+      assert.ok(demoIds.has('ecori'));
+      assert.ok(demoIds.has('hindiii'));
+      assert.ok(demoIds.has('haeiii'));
+      const demoFrags = simulateRestrictionDigest(RESTRICTION_DEMO_DNA, demoSites);
+      const sumBp = demoFrags.reduce((acc, f) => acc + f.lengthBp, 0);
+      assert.equal(sumBp, RESTRICTION_DEMO_DNA.length);
+    },
+  },
+  {
+    name: 'Real molecular structures: 4-stage PDB catalog, scenario mapping, codon-to-residue sync, and ID validation',
+    run: () => {
+      // Every stage has at least one curated experimental structure with checkpoints
+      for (const stage of STRUCTURE_STAGES) {
+        const items = MOLECULAR_STRUCTURES.filter((s) => s.stage === stage.id);
+        assert.ok(items.length >= 1, `Expected structures for stage ${stage.id}`);
+        for (const item of items) {
+          assert.ok(item.checkpoints.length >= 1);
+        }
+      }
+
+      // Scenario & mutation-aware recommendations
+      assert.equal(getRecommendedStructureId('sickle-cell-hbb', false), 'hbb-normal-2hhb');
+      assert.equal(getRecommendedStructureId('sickle-cell-hbb', true), 'hbb-sickle-2hbs');
+      assert.equal(getRecommendedStructureId('braf-v600e', false), 'braf-4mne');
+      assert.equal(getRecommendedStructureId('cftr-g542x', false), 'cftr-5uak');
+      assert.equal(getRecommendedStructureId('insulin-codon-opt', false), 'insulin-4ins');
+
+      // 1D <-> 3D codon-to-residue mappings
+      const hbb = getStructureById('hbb-normal-2hhb')!;
+      assert.deepEqual(mapLabCodonToStructureResidue(hbb, 7), { chain: 'B', resi: 6 });
+      assert.equal(mapLabCodonToStructureResidue(hbb, 1), null); // initiator Met cleaved
+
+      const braf = getStructureById('braf-4mne')!;
+      assert.deepEqual(mapLabCodonToStructureResidue(braf, 6), { chain: 'B', resi: 600 });
+
+      const cftr = getStructureById('cftr-5uak')!;
+      assert.deepEqual(mapLabCodonToStructureResidue(cftr, 4), { chain: 'A', resi: 550 });
+
+      // PDB & UniProt ID validation + URL builders
+      assert.deepEqual(normalizeExternalStructureId('rcsb', ' 1gfl '), { valid: true, id: '1GFL' });
+      assert.equal(normalizeExternalStructureId('rcsb', '0ABC').valid, false);
+      assert.equal(normalizeExternalStructureId('rcsb', 'TOOLONG').valid, false);
+      assert.deepEqual(normalizeExternalStructureId('alphafold', 'p68871'), {
+        valid: true,
+        id: 'P68871',
+      });
+      assert.equal(normalizeExternalStructureId('alphafold', 'P1').valid, false);
+      assert.equal(
+        buildRcsbDownloadUrl('2hhb', 'pdb'),
+        'https://files.rcsb.org/download/2HHB.pdb',
+      );
+      assert.equal(
+        buildAlphaFoldApiUrl('p68871'),
+        'https://alphafold.ebi.ac.uk/api/prediction/P68871',
+      );
+    },
+  },
+  {
+    name: '2D RNA folding, offline atomic B-DNA/peptide PDB builders, Mol* embed, and side-by-side mutant pairs',
+    run: () => {
+      // Hairpin sequence GGGAAACCC forms clean stem-loop
+      const hairpin = foldRnaSecondaryStructure('GGGAAACCC');
+      assert.equal(hairpin.pairs.length, 3);
+      assert.equal(hairpin.gcPairCount, 3);
+      assert.equal(hairpin.dotBracket, '(((...)))');
+      const hairpinNodes = computeRna2DLayout(hairpin);
+      assert.equal(hairpinNodes.length, 9);
+      assert.ok(hairpinNodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y)));
+
+      // Canonical 76-nt Yeast tRNA(Phe) 1EHZ cloverleaf
+      const trna = parseDotBracketStructure(
+        TRNA_PHE_1EHZ_SEQUENCE,
+        TRNA_PHE_1EHZ_DOT_BRACKET,
+      );
+      assert.equal(trna.sequence.length, 76);
+      assert.equal(trna.pairs.length, 21);
+      const trnaNodes = computeRna2DLayout(trna);
+      assert.equal(trnaNodes.length, 76);
+
+      // Offline atomic B-DNA double-helix PDB generator (with CONECT bonds & 1BNA-style Strand B numbering)
+      const bdnaPdb = buildOfflineBdnaPdb('ATGGCCTAA');
+      assert.ok(bdnaPdb.includes('ATOM'));
+      assert.ok(bdnaPdb.includes('CONECT'));
+      assert.ok(bdnaPdb.includes(' DA A   1'));
+      assert.ok(bdnaPdb.includes(' DT B  18'));
+
+      // Offline atomic alpha-helix & beta-strand peptide PDB builders (with CONECT bonds & chain/offset)
+      const alphaPdb = buildOfflinePeptidePdb('MVHLTPEEK', 'alpha');
+      assert.ok(alphaPdb.includes('HELIX'));
+      assert.ok(alphaPdb.includes('CONECT'));
+      assert.ok(alphaPdb.includes(' MET A   1'));
+      assert.ok(alphaPdb.includes(' GLU A   7'));
+
+      const betaPdb = buildOfflinePeptidePdb('MVHLTPEEK', 'beta');
+      assert.ok(betaPdb.includes('SHEET'));
+      assert.ok(betaPdb.includes('CONECT'));
+
+      // Offline 76-nt L-shaped tRNA builder
+      const trnaPdb = buildOfflineTrnaPdb();
+      assert.ok(trnaPdb.includes('ATOM'));
+      assert.ok(trnaPdb.includes('CONECT'));
+      assert.ok(trnaPdb.includes(' A  34'));
+
+      // Every curated structure has a valid, connected offline 3D fallback model
+      for (const entry of MOLECULAR_STRUCTURES) {
+        const fallback = buildOfflineFallbackPdbForStructure(entry);
+        assert.ok(fallback.data.includes('ATOM'), `Missing ATOM records for ${entry.id}`);
+        assert.ok(fallback.data.includes('CONECT'), `Missing CONECT records for ${entry.id}`);
+        assert.ok(fallback.notice.length > 10, `Missing offline notice for ${entry.id}`);
+      }
+
+      // Mol* BinaryCIF embed & Human 80S Ribosome + BRAF V600E side-by-side pairs
+      assert.equal(
+        buildMolstarEmbedUrl('6qzp'),
+        'https://molstar.org/viewer/?pdb=6QZP&hide-controls=1',
+      );
+      assert.ok(getStructureById('ribosome-80s-6qzp') !== undefined);
+      assert.ok(getStructureById('braf-v600e-3og7') !== undefined);
+      for (const pair of MUTATION_COMPARISON_PAIRS) {
+        assert.ok(getStructureById(pair.normalId) !== undefined);
+        assert.ok(getStructureById(pair.mutantId) !== undefined);
       }
     },
   },

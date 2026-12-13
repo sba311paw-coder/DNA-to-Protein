@@ -356,12 +356,16 @@ export interface GcContentStats {
   totalBases: number;
   gcPercent: number;
   atPercent: number;
+  totalHydrogenBonds: number;
+  estimatedTmC: number;
+  tmFormulaLabel: string;
   stabilityLabel: 'Low GC' | 'Balanced GC' | 'High GC';
   bondNote: string;
 }
 
 /**
- * Calculate GC content percentage and base counts for a DNA (or RNA) strand.
+ * Calculate GC content percentage, duplex hydrogen bonds, estimated melting
+ * temperature (Tm), and base counts for a DNA (or RNA) strand.
  * G-C pairs form 3 hydrogen bonds vs. 2 for A-T pairs, increasing duplex thermal stability.
  */
 export function calculateGcContent(sequence: string): GcContentStats {
@@ -381,6 +385,21 @@ export function calculateGcContent(sequence: string): GcContentStats {
   const totalBases = gcCount + atCount;
   const gcPercent = totalBases > 0 ? (gcCount / totalBases) * 100 : 0;
   const atPercent = totalBases > 0 ? (atCount / totalBases) * 100 : 0;
+  const totalHydrogenBonds = gcCount * 3 + atCount * 2;
+
+  let estimatedTmC = 0;
+  let tmFormulaLabel = 'Wallace rule (≤13 nt)';
+  if (totalBases > 0 && totalBases <= 13) {
+    estimatedTmC = 2 * atCount + 4 * gcCount;
+    tmFormulaLabel = 'Wallace rule (≤13 nt)';
+  } else if (totalBases > 13) {
+    // Basic Marmur-Doty estimate for oligonucleotides >13 nt
+    estimatedTmC = Math.max(
+      0,
+      Math.round((64.9 + (41 * (gcCount - 16.4)) / totalBases) * 10) / 10,
+    );
+    tmFormulaLabel = 'Basic oligo Tm (>13 nt)';
+  }
 
   const stabilityLabel: GcContentStats['stabilityLabel'] =
     gcPercent < 40 ? 'Low GC' : gcPercent > 60 ? 'High GC' : 'Balanced GC';
@@ -398,6 +417,9 @@ export function calculateGcContent(sequence: string): GcContentStats {
     totalBases,
     gcPercent,
     atPercent,
+    totalHydrogenBonds,
+    estimatedTmC,
+    tmFormulaLabel,
     stabilityLabel,
     bondNote,
   };
@@ -632,6 +654,11 @@ export interface ProteinProperties {
   molecularWeightDa: number;
   molecularWeightKda: number;
   isoelectricPoint: number;
+  netChargeAtPh74: number;
+  groupCounts: Record<Exclude<AminoAcidGroup, 'stop'>, number>;
+  hydrophobicPercent: number;
+  chargedCount: number;
+  chargedPercent: number;
 }
 
 // Standard IUPAC average amino-acid residue masses (Da, water subtracted)
@@ -753,8 +780,19 @@ export function calculateProteinProperties(
   if (residueCount === 0) return null;
 
   let totalMass = WATER_MASS_DA;
+  const groupCounts: Record<Exclude<AminoAcidGroup, 'stop'>, number> = {
+    nonpolar: 0,
+    polar: 0,
+    acidic: 0,
+    basic: 0,
+  };
+
   for (const item of aminoAcids) {
     totalMass += RESIDUE_MASS_DA[item.entry.one] ?? 0;
+    const grp = item.entry.group;
+    if (grp !== 'stop') {
+      groupCounts[grp] += 1;
+    }
   }
 
   // Bisection search for pH where net charge equals 0
@@ -769,12 +807,21 @@ export function calculateProteinProperties(
     }
   }
   const isoelectricPoint = (low + high) / 2;
+  const netChargeAtPh74 = netChargeAtPh(aminoAcids, 7.4);
+  const hydrophobicPercent = (groupCounts.nonpolar / residueCount) * 100;
+  const chargedCount = groupCounts.acidic + groupCounts.basic;
+  const chargedPercent = (chargedCount / residueCount) * 100;
 
   return {
     residueCount,
     molecularWeightDa: totalMass,
     molecularWeightKda: totalMass / 1000,
     isoelectricPoint,
+    netChargeAtPh74,
+    groupCounts,
+    hydrophobicPercent,
+    chargedCount,
+    chargedPercent,
   };
 }
 
@@ -1358,6 +1405,405 @@ export function generateRandomMutationChallenge(
   const pool = candidates.length > 0 ? candidates : RANDOM_QUIZ_POOL;
   const pick = pool[Math.floor(Math.random() * pool.length)];
   return pick;
+}
+
+export type RestrictionEndType = '5-overhang' | '3-overhang' | 'blunt';
+
+export interface RestrictionEnzyme {
+  readonly id: string;
+  readonly name: string;
+  readonly organism: string;
+  /** Recognition sequence on 5'->3' strand (A/C/G/T, plus N for any base) */
+  readonly recognition: string;
+  /** Formatted cut pattern on 5'->3' strand, e.g. G^AATTC */
+  readonly cutNotation: string;
+  /** 0-based cleavage offset on the top (5'->3') coding strand */
+  readonly topCutIndex: number;
+  /** 0-based cleavage offset on the bottom (3'->5') template strand */
+  readonly bottomCutIndex: number;
+  readonly endType: RestrictionEndType;
+  readonly overhangLength: number;
+  readonly clinicalNote?: string;
+}
+
+export interface RestrictionSiteMatch {
+  readonly enzyme: RestrictionEnzyme;
+  /** 0-based start index of the recognition site on the coding strand */
+  readonly startIndex: number;
+  /** 0-based exclusive end index of the recognition site */
+  readonly endIndex: number;
+  /** 1-based start position on the coding strand */
+  readonly startPosition1Based: number;
+  /** 0-based cleavage index on the top strand (bases [0..cutIndex-1] left, [cutIndex..len-1] right) */
+  readonly topCutPosition: number;
+  /** 0-based cleavage index on the bottom strand */
+  readonly bottomCutPosition: number;
+  /** Actual matched DNA letters from the strand (resolves N wildcards) */
+  readonly matchedSequence: string;
+}
+
+export interface DigestFragment {
+  readonly index: number;
+  readonly startPosition1Based: number;
+  readonly endPosition1Based: number;
+  readonly lengthBp: number;
+  readonly sequence: string;
+  readonly leftEnzyme: string | null;
+  readonly rightEnzyme: string | null;
+}
+
+export interface RestrictionRflpDiff {
+  readonly lost: RestrictionSiteMatch[];
+  readonly gained: RestrictionSiteMatch[];
+}
+
+export const RESTRICTION_DEMO_DNA = 'ATGGGATCCGAATTCAAGCTTGGCCATTAA';
+
+/**
+ * Curated panel of standard Type II restriction endonucleases taught in AP Biology
+ * and college molecular biology (cloning cutters + Sickle Cell RFLP diagnostic enzymes).
+ */
+export const RESTRICTION_ENZYMES: readonly RestrictionEnzyme[] = Object.freeze([
+  {
+    id: 'ecori',
+    name: 'EcoRI',
+    organism: 'E. coli',
+    recognition: 'GAATTC',
+    cutNotation: 'G^AATTC',
+    topCutIndex: 1,
+    bottomCutIndex: 5,
+    endType: '5-overhang',
+    overhangLength: 4,
+  },
+  {
+    id: 'bamhi',
+    name: 'BamHI',
+    organism: 'Bacillus amyloliquefaciens',
+    recognition: 'GGATCC',
+    cutNotation: 'G^GATCC',
+    topCutIndex: 1,
+    bottomCutIndex: 5,
+    endType: '5-overhang',
+    overhangLength: 4,
+  },
+  {
+    id: 'hindiii',
+    name: 'HindIII',
+    organism: 'Haemophilus influenzae',
+    recognition: 'AAGCTT',
+    cutNotation: 'A^AGCTT',
+    topCutIndex: 1,
+    bottomCutIndex: 5,
+    endType: '5-overhang',
+    overhangLength: 4,
+  },
+  {
+    id: 'psti',
+    name: 'PstI',
+    organism: 'Providencia stuartii',
+    recognition: 'CTGCAG',
+    cutNotation: 'CTGCA^G',
+    topCutIndex: 5,
+    bottomCutIndex: 1,
+    endType: '3-overhang',
+    overhangLength: 4,
+  },
+  {
+    id: 'ecorv',
+    name: 'EcoRV',
+    organism: 'E. coli',
+    recognition: 'GATATC',
+    cutNotation: 'GAT^ATC',
+    topCutIndex: 3,
+    bottomCutIndex: 3,
+    endType: 'blunt',
+    overhangLength: 0,
+  },
+  {
+    id: 'smai',
+    name: 'SmaI',
+    organism: 'Serratia marcescens',
+    recognition: 'CCCGGG',
+    cutNotation: 'CCC^GGG',
+    topCutIndex: 3,
+    bottomCutIndex: 3,
+    endType: 'blunt',
+    overhangLength: 0,
+  },
+  {
+    id: 'xbai',
+    name: 'XbaI',
+    organism: 'Xanthomonas badrii',
+    recognition: 'TCTAGA',
+    cutNotation: 'T^CTAGA',
+    topCutIndex: 1,
+    bottomCutIndex: 5,
+    endType: '5-overhang',
+    overhangLength: 4,
+  },
+  {
+    id: 'sali',
+    name: 'SalI',
+    organism: 'Streptomyces albus',
+    recognition: 'GTCGAC',
+    cutNotation: 'G^TCGAC',
+    topCutIndex: 1,
+    bottomCutIndex: 5,
+    endType: '5-overhang',
+    overhangLength: 4,
+  },
+  {
+    id: 'kpni',
+    name: 'KpnI',
+    organism: 'Klebsiella pneumoniae',
+    recognition: 'GGTACC',
+    cutNotation: 'GGTAC^C',
+    topCutIndex: 5,
+    bottomCutIndex: 1,
+    endType: '3-overhang',
+    overhangLength: 4,
+  },
+  {
+    id: 'ncoi',
+    name: 'NcoI',
+    organism: 'Nocardia corallina',
+    recognition: 'CCATGG',
+    cutNotation: 'C^CATGG',
+    topCutIndex: 1,
+    bottomCutIndex: 5,
+    endType: '5-overhang',
+    overhangLength: 4,
+    clinicalNote:
+      'Contains an embedded ATG start codon (C^CATGG), often used at translation starts in expression vectors.',
+  },
+  {
+    id: 'mstii',
+    name: 'MstII (Bsu36I)',
+    organism: 'Microcoleus sp.',
+    recognition: 'CCTNAGG',
+    cutNotation: 'CC^TNAGG',
+    topCutIndex: 2,
+    bottomCutIndex: 5,
+    endType: '5-overhang',
+    overhangLength: 3,
+    clinicalNote:
+      'Classic RFLP diagnostic site in human HBB (CCTGAGG); the sickle cell GAG → GTG mutation destroys this cut site.',
+  },
+  {
+    id: 'ddei',
+    name: 'DdeI',
+    organism: 'Desulfovibrio desulfuricans',
+    recognition: 'CTNAG',
+    cutNotation: 'C^TNAG',
+    topCutIndex: 1,
+    bottomCutIndex: 4,
+    endType: '5-overhang',
+    overhangLength: 3,
+    clinicalNote:
+      'Classic AP Bio / clinical RFLP enzyme: cuts normal beta-globin (CTGAG) but fails to cut sickle cell DNA (CTGTG).',
+  },
+  {
+    id: 'haeiii',
+    name: 'HaeIII',
+    organism: 'Haemophilus aegyptius',
+    recognition: 'GGCC',
+    cutNotation: 'GG^CC',
+    topCutIndex: 2,
+    bottomCutIndex: 2,
+    endType: 'blunt',
+    overhangLength: 0,
+  },
+  {
+    id: 'alui',
+    name: 'AluI',
+    organism: 'Arthrobacter luteus',
+    recognition: 'AGCT',
+    cutNotation: 'AG^CT',
+    topCutIndex: 2,
+    bottomCutIndex: 2,
+    endType: 'blunt',
+    overhangLength: 0,
+  },
+  {
+    id: 'taqi',
+    name: 'TaqI',
+    organism: 'Thermus aquaticus',
+    recognition: 'TCGA',
+    cutNotation: 'T^CGA',
+    topCutIndex: 1,
+    bottomCutIndex: 3,
+    endType: '5-overhang',
+    overhangLength: 2,
+  },
+  {
+    id: 'mboi',
+    name: 'MboI',
+    organism: 'Moraxella bovis',
+    recognition: 'GATC',
+    cutNotation: '^GATC',
+    topCutIndex: 0,
+    bottomCutIndex: 4,
+    endType: '5-overhang',
+    overhangLength: 4,
+  },
+]);
+
+function matchesPatternAt(dna: string, start: number, pattern: string): boolean {
+  if (start + pattern.length > dna.length) return false;
+  for (let i = 0; i < pattern.length; i += 1) {
+    const p = pattern[i];
+    if (p === 'N') continue;
+    if (dna[start + i] !== p) return false;
+  }
+  return true;
+}
+
+/**
+ * Scan a cleaned 5'->3' DNA coding strand for all matching Type II restriction sites,
+ * sorted by 5'->3' position (then longer recognition site first).
+ */
+export function findRestrictionSites(
+  rawDna: string,
+  enzymes: readonly RestrictionEnzyme[] = RESTRICTION_ENZYMES,
+): RestrictionSiteMatch[] {
+  const dna = rawDna.replace(/\s+/g, '').toUpperCase();
+  const matches: RestrictionSiteMatch[] = [];
+
+  for (const enzyme of enzymes) {
+    const patLen = enzyme.recognition.length;
+    if (patLen === 0 || dna.length < patLen) continue;
+    for (let i = 0; i <= dna.length - patLen; i += 1) {
+      if (matchesPatternAt(dna, i, enzyme.recognition)) {
+        matches.push({
+          enzyme,
+          startIndex: i,
+          endIndex: i + patLen,
+          startPosition1Based: i + 1,
+          topCutPosition: i + enzyme.topCutIndex,
+          bottomCutPosition: i + enzyme.bottomCutIndex,
+          matchedSequence: dna.slice(i, i + patLen),
+        });
+      }
+    }
+  }
+
+  matches.sort((a, b) => {
+    if (a.startIndex !== b.startIndex) return a.startIndex - b.startIndex;
+    if (b.enzyme.recognition.length !== a.enzyme.recognition.length) {
+      return b.enzyme.recognition.length - a.enzyme.recognition.length;
+    }
+    return a.enzyme.name.localeCompare(b.enzyme.name);
+  });
+
+  return matches;
+}
+
+/**
+ * Compute linear DNA digest fragments (in base pairs) produced by cutting a DNA strand
+ * at the top-strand cleavage coordinates of the given restriction site matches.
+ */
+export function simulateRestrictionDigest(
+  rawDna: string,
+  matches: readonly RestrictionSiteMatch[],
+): DigestFragment[] {
+  const dna = rawDna.replace(/\s+/g, '').toUpperCase();
+  if (dna.length === 0) return [];
+
+  // Deduplicate exact internal cleavage positions (ignore cuts at 0 or dna.length that produce 0-bp pieces)
+  const cutMap = new Map<number, string>();
+  for (const match of matches) {
+    const pos = match.topCutPosition;
+    if (pos > 0 && pos < dna.length) {
+      const existing = cutMap.get(pos);
+      cutMap.set(
+        pos,
+        existing ? `${existing}/${match.enzyme.name}` : match.enzyme.name,
+      );
+    }
+  }
+
+  const cutPositions = Array.from(cutMap.keys()).sort((a, b) => a - b);
+  const boundaries = [0, ...cutPositions, dna.length];
+  const fragments: DigestFragment[] = [];
+
+  for (let i = 0; i < boundaries.length - 1; i += 1) {
+    const start = boundaries[i];
+    const end = boundaries[i + 1];
+    fragments.push({
+      index: i + 1,
+      startPosition1Based: start + 1,
+      endPosition1Based: end,
+      lengthBp: end - start,
+      sequence: dna.slice(start, end),
+      leftEnzyme: i > 0 ? (cutMap.get(start) ?? null) : null,
+      rightEnzyme: i < boundaries.length - 2 ? (cutMap.get(end) ?? null) : null,
+    });
+  }
+
+  return fragments;
+}
+
+/**
+ * Compare restriction sites before and after a mutation to detect RFLP sites lost or gained.
+ */
+export function compareRestrictionSites(
+  originalDna: string,
+  mutatedDna: string,
+): RestrictionRflpDiff {
+  const origSites = findRestrictionSites(originalDna);
+  const mutSites = findRestrictionSites(mutatedDna);
+
+  const countByEnzyme = (sites: RestrictionSiteMatch[]) => {
+    const map = new Map<string, RestrictionSiteMatch[]>();
+    for (const s of sites) {
+      const list = map.get(s.enzyme.id) ?? [];
+      list.push(s);
+      map.set(s.enzyme.id, list);
+    }
+    return map;
+  };
+
+  const origMap = countByEnzyme(origSites);
+  const mutMap = countByEnzyme(mutSites);
+
+  const lost: RestrictionSiteMatch[] = [];
+  const gained: RestrictionSiteMatch[] = [];
+
+  for (const [id, list] of origMap.entries()) {
+    const mutList = mutMap.get(id) ?? [];
+    if (list.length > mutList.length) {
+      const remaining = [...mutList];
+      for (const s of list) {
+        const idx = remaining.findIndex(
+          (m) => m.startIndex === s.startIndex && m.matchedSequence === s.matchedSequence,
+        );
+        if (idx >= 0) {
+          remaining.splice(idx, 1);
+        } else {
+          lost.push(s);
+        }
+      }
+    }
+  }
+
+  for (const [id, list] of mutMap.entries()) {
+    const origList = origMap.get(id) ?? [];
+    if (list.length > origList.length) {
+      const remaining = [...origList];
+      for (const s of list) {
+        const idx = remaining.findIndex(
+          (o) => o.startIndex === s.startIndex && o.matchedSequence === s.matchedSequence,
+        );
+        if (idx >= 0) {
+          remaining.splice(idx, 1);
+        } else {
+          gained.push(s);
+        }
+      }
+    }
+  }
+
+  return { lost, gained };
 }
 
 
