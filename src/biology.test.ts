@@ -3,7 +3,10 @@ import {
   AMINO_ACID_PKA_TABLE,
   BETA_GLOBIN_START,
   CODON_TABLE,
+  MAX_DNA_LENGTH,
   MUTATION_QUIZ_CHALLENGES,
+  PRACTICE_SCENARIOS,
+  READY_EXAMPLES,
   RESTRICTION_DEMO_DNA,
   SICKLE_CELL_MUTATED,
   calculateGcContent,
@@ -16,6 +19,8 @@ import {
   generateRandomMutationChallenge,
   getBasePairHydrogenBonds,
   getRnaAnticodon,
+  isSickleCellMutation,
+  limitDnaInput,
   matchesCodonFilter,
   simulateRestrictionDigest,
   translateDna,
@@ -481,6 +486,73 @@ const tests: TestCase[] = [
         assert.ok(getStructureById(pair.normalId) !== undefined);
         assert.ok(getStructureById(pair.mutantId) !== undefined);
       }
+    },
+  },
+  {
+    name: 'F1: editing ATG to ACG at the start of the insulin example is start-lost, not nonsense',
+    run: () => {
+      const insulin = PRACTICE_SCENARIOS.find((s) => s.id === 'insulin-codon-opt')!;
+      const cmp = compareMutation(insulin.dna, { type: 'substitute', index: 1, newBase: 'C' });
+      assert.equal(cmp.classification, 'start-lost');
+      assert.equal(cmp.label, 'Start codon lost');
+      const braf = PRACTICE_SCENARIOS.find((s) => s.id === 'braf-v600e')!;
+      const cmpBraf = compareMutation(braf.dna, { type: 'substitute', index: 1, newBase: 'C' });
+      assert.equal(cmpBraf.classification, 'start-lost');
+    },
+  },
+  {
+    name: 'F3: deleting a base of the start ATG is start-lost, not frameshift',
+    run: () => {
+      for (const dna of ['ATGGCCTAA', 'ATGTGGAAATAA']) {
+        const cmp = compareMutation(dna, { type: 'delete', index: 0 });
+        assert.equal(cmp.classification, 'start-lost', dna);
+      }
+    },
+  },
+  {
+    name: 'F2: stop codon turned into an amino acid uses stop-loss wording even if a later stop is reached',
+    run: () => {
+      // TAA -> TAC (Tyr); translation then continues to the later TGA
+      const cmp = compareMutation('ATGAAATAAGGGTGA', { type: 'substitute', index: 8, newBase: 'C' });
+      assert.equal(cmp.mutated.reachedStopCodon, true);
+      assert.ok(
+        cmp.summary.includes('The stop codon changed into an amino acid'),
+        cmp.summary,
+      );
+      assert.ok(!cmp.summary.includes('changed from an amino acid'), cmp.summary);
+    },
+  },
+  {
+    name: 'F4: DNA input is capped at MAX_DNA_LENGTH bases and every shipped example fits',
+    run: () => {
+      assert.equal(MAX_DNA_LENGTH, 10000);
+      const long = 'ACGT'.repeat(3000);
+      const cut = limitDnaInput(long);
+      assert.equal(cut.truncated, true);
+      assert.equal(cut.text.length, MAX_DNA_LENGTH);
+      const spaced = limitDnaInput('AT GC '.repeat(3000));
+      assert.equal(spaced.text.replace(/\s+/g, '').length, MAX_DNA_LENGTH);
+      assert.deepEqual(limitDnaInput('ATGGCCTAA'), { text: 'ATGGCCTAA', truncated: false });
+      const shipped = [
+        ...READY_EXAMPLES.map((e) => e.dna),
+        ...PRACTICE_SCENARIOS.map((s) => s.dna),
+        ...MUTATION_QUIZ_CHALLENGES.map((c) => c.dna),
+        BETA_GLOBIN_START,
+        RESTRICTION_DEMO_DNA,
+      ];
+      for (const dna of shipped) {
+        assert.equal(limitDnaInput(dna).truncated, false, dna);
+      }
+    },
+  },
+  {
+    name: 'F6: sickle-cell alert is based on sickleCellNote, not on the summary text',
+    run: () => {
+      const sickle = compareMutation(BETA_GLOBIN_START, { type: 'substitute', index: 19, newBase: 'T' });
+      assert.equal(isSickleCellMutation(sickle), true);
+      const other = compareMutation(BETA_GLOBIN_START, { type: 'substitute', index: 3, newBase: 'A' });
+      assert.equal(isSickleCellMutation(other), false);
+      assert.equal(isSickleCellMutation(null), false);
     },
   },
 ];

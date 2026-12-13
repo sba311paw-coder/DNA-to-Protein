@@ -24,6 +24,9 @@ import {
   isScenarioSolved,
   matchesCodonFilter,
   translateDna,
+  MAX_DNA_LENGTH,
+  isSickleCellMutation,
+  limitDnaInput,
   validateDnaStrand,
   type AminoAcidGroup,
   type MutationComparison,
@@ -101,6 +104,7 @@ export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadInitialTheme());
   const isDark = theme === 'dark';
   const [rawInput, setRawInput] = useState<string>(READY_EXAMPLES[0].dna);
+  const [inputWasCut, setInputWasCut] = useState(false);
   const [viewMode, setViewMode] = useState<ProteinViewMode>('3d');
   const [selectedBead, setSelectedBead] = useState<number | null>(null);
   const [showCodonTable, setShowCodonTable] = useState(false);
@@ -433,10 +437,7 @@ export default function App() {
     });
   }, [activeScenario, isActiveScenarioSolvedNow]);
 
-  const isSickleMutated = Boolean(
-    activeMutation?.classification === 'missense' &&
-      activeMutation.summary.includes('sickle cell'),
-  );
+  const isSickleMutated = isSickleCellMutation(activeMutation);
 
   const recommendedProteinStructureId = useMemo(
     () =>
@@ -805,7 +806,11 @@ export default function App() {
                   id="dna-input"
                   type="text"
                   value={rawInput}
-                  onChange={(e) => setRawInput(e.target.value)}
+                  onChange={(e) => {
+                    const limited = limitDnaInput(e.target.value);
+                    setInputWasCut(limited.truncated);
+                    setRawInput(limited.text);
+                  }}
                   spellCheck={false}
                   autoCapitalize="characters"
                   autoCorrect="off"
@@ -858,6 +863,15 @@ export default function App() {
               </div>
 
               <div id="dna-input-help">
+                {inputWasCut && (
+                  <p
+                    className="mb-2 text-sm font-medium text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-lg px-3.5 py-2.5"
+                    role="status"
+                  >
+                    That was a lot of DNA! We kept the first {MAX_DNA_LENGTH.toLocaleString()} bases so
+                    the lab stays fast.
+                  </p>
+                )}
                 {!validation.valid ? (
                   <p
                     className="text-sm font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-lg px-3.5 py-2.5"
