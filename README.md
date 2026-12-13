@@ -12,33 +12,51 @@ Every protein in your body is built from instructions written in DNA. This free 
 2. **Watch it get copied into mRNA.** Each T becomes a U.
 3. **Watch the protein get built.** Every three letters (a codon) stand for one amino acid, shown as a colored bead you can spin in 3D.
 4. **Change one letter and see what happens.** Sometimes nothing changes. Sometimes one bead swaps, which is how a single change causes sickle cell disease. Sometimes the chain stops early.
-5. **Test yourself** with a quick quiz, practice missions and a matching game.
+5. **See real molecules.** Explore 3D models of DNA, a ribosome, hemoglobin and other molecules from public science databases.
+6. **Test yourself** with a quick quiz, practice missions and a matching game.
 
-**Open it in your browser:** [Live app](https://sba311paw-coder.github.io/DNA-to-Protein/). No download, no account and no ads. It works on phones, tablets and laptops.
+**Open it in your browser:** [Live app](https://sba311paw-coder.github.io/DNA-to-Protein/). No download, no account and no ads. It works on phones, tablets and laptops, in light or dark mode.
 
 Made for high school and college biology students and their teachers. It fits AP Biology Unit 6, Gene Expression.
 
 ## What it does (in detail)
 
-1. **DNA Input**: Accepts a `5' → 3'` DNA coding strand (upper or lower case, spaces ignored), validates that only `A`, `C`, `G`, and `T` are used, shows the complementary `3' → 5'` template strand below, and includes 4 ready examples (including the human beta-globin start).
-2. **Transcription**: Steps through copying DNA into mRNA (`T` becomes `U`) with Play, Pause, Step, Finish, and Reset controls (plus optional base chimes that start muted).
-3. **Translation**: Starts at the first `AUG` codon, reads triplets with the standard 64-codon genetic code, stops at `UAA`, `UAG`, or `UGA`, and displays colored 3D beads (Three.js, loaded lazily on demand) labeled with 3-letter and 1-letter amino-acid names. Includes a fast **2D View** switch and automatic 2D fallback for slower devices.
-4. **Mutation Mode**: Tap any DNA base to substitute, insert, or delete a single letter. Compares the original and mutated proteins side by side and classifies the change as **Silent**, **Missense**, **Nonsense**, or **Frameshift** (including a sickle cell **E6V** note on human beta-globin codon 7 `GAG → GTG`).
-5. **Quick Check**: 5 multiple-choice questions with plain-language explanations.
+1. **DNA Input**: Accepts a `5' → 3'` DNA coding strand (upper or lower case, spaces ignored), checks that only `A`, `C`, `G` and `T` are used, shows the matching `3' → 5'` template strand below, and includes 4 ready examples (including the human beta-globin start).
+2. **Where it happens in a cell**: An interactive map of a cell with four stops: DNA in the nucleus, RNA polymerase copying a gene, a ribosome reading mRNA with tRNA, and the protein folding. Tap a stop to see the step and open a real 3D molecule for it.
+3. **Transcription**: Steps through copying DNA into mRNA (`T` becomes `U`) with Play, Pause, Step, Finish and Reset controls (plus optional base chimes that start muted).
+4. **Translation**: Starts at the first `AUG` codon, reads triplets with the standard 64-codon genetic code, stops at `UAA`, `UAG` or `UGA`, and shows colored 3D beads (loaded only when needed) labeled with 3-letter and 1-letter amino-acid names. Includes a fast **2D View** switch and an automatic 2D fallback for slower devices.
+5. **Mutation Mode**: Tap any DNA base to substitute, insert or delete a single letter. Compares the original and mutated proteins side by side and names the change as **Silent**, **Missense**, **Nonsense** or **Frameshift** (including a sickle cell **E6V** note on human beta-globin codon 7 `GAG → GTG`).
+6. **Real 3D molecules**: A catalog of 12 real structures from the RCSB Protein Data Bank, including B-DNA, EcoRI cutting DNA, RNA polymerase, tRNA, the ribosome, normal and sickle hemoglobin, insulin, BRAF (normal and V600E) and the CFTR channel. Normal and mutant versions can be compared side by side. **Fold My Protein** shows a predicted 3D shape for the protein you built, and two built-in buttons show it as a simple helix or strand.
+7. **Protein info panel**: For hemoglobin, insulin, BRAF and CFTR, shows a map of the protein's known regions (domains), with extra details loaded from UniProt.
+8. **Quick Check**: 5 multiple-choice questions with plain-language explanations.
 
 ## Extra activities
 
 - **Practice missions**: 6 guided high school (AP Biology / NGSS) and college genetics scenarios with live completion tracking and hints.
-- **Mutation quiz**: Diagnose silent, missense, nonsense, and frameshift edits from highlighted DNA/mRNA diffs across 6 curated cases plus random practice cases.
-- **tRNA matching**: Inspect antiparallel `3' → 5'` anticodon pairing and hydrogen bonds (A↔U: 2, G↔C: 3) or match bases hands-on in Practice Match mode.
-- **Ribosome slides**: Step or animate the ribosome codon by codon along the mRNA as the polypeptide chain assembles.
-- **Amino acid pKa table**: Reference table of `pKa1`, `pKa2`, ionizable side-chain `pKaR` values, free `pI`, and charge at pH 7.4 linked to the chain highlighter.
-- **GC content**: Live GC/AT stability meter alongside a purines (`A+G`) vs. pyrimidines (`C+T`) composition chart and sparkline.
-- **Lab report**: Printable / save-as-PDF summary sheet covering the DNA/mRNA strands, codon-by-codon protein breakdown, and active mutation comparison.
+- **Mutation quiz**: Diagnose silent, missense, nonsense and frameshift edits from highlighted DNA/mRNA differences across 6 curated cases plus random practice cases.
+- **tRNA matching**: Inspect antiparallel `3' → 5'` anticodon pairing and hydrogen bonds (A↔U: 2, G↔C: 3), or match bases hands-on in Practice Match mode.
+- **Ribosome slides**: Step or animate the ribosome codon by codon along the mRNA as the protein chain grows.
+- **Restriction enzymes**: Finds where 16 common enzymes (such as EcoRI, BamHI and HindIII) cut your DNA, shows the cut pattern and sticky or blunt ends, and shows which sites a mutation destroys or creates, including the MstII and DdeI sites used to test for sickle cell.
+- **RNA folding**: Folds an RNA strand into a 2D map of stems, hairpins and loops, with a rough energy estimate. Tap any base to see what it pairs with, and compare with the real 3D L-shaped tRNA.
+- **Amino acid pKa table**: Reference table of `pKa1`, `pKa2`, side-chain `pKaR` values, free `pI` and charge at pH 7.4, linked to the chain highlighter.
+- **GC content**: Live GC/AT meter with hydrogen-bond count and an estimated melting temperature, plus a purines (`A+G`) vs. pyrimidines (`C+T`) chart.
+- **Glossary**: 20 key terms, each with a plain definition, an everyday comparison and a link to the part of the lab that shows it.
+- **Lab report**: A summary sheet covering the DNA and mRNA strands, a codon-by-codon protein breakdown and the active mutation comparison. Print it or **Download PDF**.
+
+## For teachers: outside services
+
+Most of the lab runs entirely in the browser. A few parts load free public science data from outside websites, only when a student opens them:
+
+- **3D molecules** download structure files from the **RCSB Protein Data Bank**, and predicted shapes from **AlphaFold DB**.
+- **Some 3D views** open inside the **Mol\*** viewer, embedded from its own website.
+- **The protein info panel** reads protein details from **UniProt**.
+- **Fold My Protein** sends the amino-acid letters of the student's protein to **Meta's ESM Atlas** service to predict its shape. Only those letters are sent.
+
+Each one has an offline backup: if a site can't be reached, the lab shows a built-in model or summary instead. The **Offline 3D (0 KB)** switch in the 3D section turns off all outside downloads there, which helps on school networks that block sites or on mobile data.
 
 ## How to use it
 
-- **In the browser**: Open the app URL. Pick one of the 4 ready examples or type your own DNA strand. Use **Play** or **Step** to watch transcription, drag/pinch the 3D protein chain (or switch to **2D View**), tap a letter in **Mutation Mode** to compare proteins, and finish with the **Quick Check**.
+- **In the browser**: Open the app link. Pick one of the 4 ready examples or type your own DNA strand. Use **Play** or **Step** to watch transcription, drag or pinch the 3D protein chain (or switch to **2D View**), tap a letter in **Mutation Mode** to compare proteins, and finish with the **Quick Check**.
 - **Run locally**:
   ```bash
   npm install
@@ -49,7 +67,9 @@ Made for high school and college biology students and their teachers. It fits AP
   npm test
   ```
 
-## The 10 test cases (`src/biology.test.ts`)
+## Tests (`src/biology.test.ts`)
+
+20 automatic tests run before every update goes live. They cover the full genetic code, GC content, tRNA pairing, codon search, the pKa table, the mutation quiz, protein properties, restriction enzyme sites, the 3D structure catalog and RNA folding. Ten of them are the core DNA-to-protein cases:
 
 1. `ATGGCCTAA` → mRNA `AUG GCC UAA` → `Met-Ala`, then stop.
 2. `ATGTTTGGGTGA` → `AUG UUU GGG UGA` → `Met-Phe-Gly`, then stop.
@@ -65,8 +85,9 @@ Made for high school and college biology students and their teachers. It fits AP
 ## Biological limits and simplifications
 
 - Uses the standard nuclear genetic code only (does not model mitochondrial or organism-specific codon variants).
-- Treats the input as a mature open reading frame without introns, RNA splicing, 5' caps, poly-A tails, or promoters.
-- Displays the protein as a schematic bead chain rather than simulating full 3D protein folding or post-translational processing (such as N-terminal methionine cleavage).
+- Treats the input as a mature open reading frame without introns, RNA splicing, 5' caps, poly-A tails or promoters.
+- Shows the protein you build as a schematic bead chain. Its 3D shape from **Fold My Protein** is a computer prediction, not a measured structure, and short chains use a simple built-in helix model.
+- RNA folding uses a simple pairing method with a rough energy estimate, not the full energy models used by research software.
 - Mutation mode tests one single-base edit at a time against the input strand.
 
 ## License
