@@ -555,6 +555,40 @@ const tests: TestCase[] = [
       assert.equal(isSickleCellMutation(null), false);
     },
   },
+  {
+    name: 'Substitution before the start codon is silent, outside the coding region',
+    run: () => {
+      const cmp = compareMutation('CCATGGGCTAG', {
+        type: 'substitute',
+        index: 0,
+        newBase: 'A',
+      });
+      assert.equal(cmp.mutatedDna, 'ACATGGGCTAG');
+      assert.equal(formatProteinThree(cmp.mutated), 'Met-Gly');
+      assert.equal(cmp.classification, 'silent');
+      assert.equal(
+        cmp.summary,
+        'This edit fell outside the translated coding region, so the protein chain stayed the same.',
+      );
+    },
+  },
+  {
+    name: 'Substitution after the stop codon is silent, outside the coding region',
+    run: () => {
+      const cmp = compareMutation('ATGGCCTAAC', {
+        type: 'substitute',
+        index: 9,
+        newBase: 'G',
+      });
+      assert.equal(cmp.mutatedDna, 'ATGGCCTAAG');
+      assert.equal(formatProteinThree(cmp.mutated), 'Met-Ala');
+      assert.equal(cmp.classification, 'silent');
+      assert.equal(
+        cmp.summary,
+        'This edit fell outside the translated coding region, so the protein chain stayed the same.',
+      );
+    },
+  },
 ];
 
 let passed = 0;

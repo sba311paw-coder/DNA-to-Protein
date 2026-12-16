@@ -1052,6 +1052,13 @@ export function compareMutation(
     firstDiffAminoAcidIndex === -1;
 
   if (sameAminoAcids && original.reachedStopCodon === mutated.reachedStopCodon) {
+    const codingEndExclusive = original.reachedStopCodon
+      ? original.stopCodon!.rnaStartIndex + 3
+      : original.mrna.length;
+    const outsideCodingRegion =
+      operation.type === 'substitute' &&
+      (operation.index < original.startIndex || operation.index >= codingEndExclusive);
+
     return {
       originalDna,
       mutatedDna,
@@ -1060,8 +1067,9 @@ export function compareMutation(
       mutated,
       classification: 'silent',
       label: 'Silent',
-      summary:
-        'The DNA letter changed, but the new codon still codes for the exact same amino acid.',
+      summary: outsideCodingRegion
+        ? 'This edit fell outside the translated coding region, so the protein chain stayed the same.'
+        : 'The DNA letter changed, but the new codon still codes for the exact same amino acid.',
       firstDiffAminoAcidIndex: -1,
     };
   }

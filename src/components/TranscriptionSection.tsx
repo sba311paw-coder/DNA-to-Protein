@@ -221,7 +221,7 @@ export function TranscriptionSection({
               </span>
               {activeIsTU && (
                 <span className="font-mono font-semibold text-orange-800 dark:text-orange-300">
-                  (DNA T becomes RNA U)
+                  (RNA uses U where DNA has T)
                 </span>
               )}
             </div>
