@@ -396,7 +396,7 @@ export function MutationSection({
                     isCodonStart && codonNum === 1
                       ? 'text-emerald-800 dark:text-emerald-400 font-bold'
                       : isBeforeStart && idx === 0
-                        ? 'text-slate-400 dark:text-slate-500'
+                        ? 'text-slate-500 dark:text-slate-500'
                         : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
@@ -467,7 +467,7 @@ export function MutationSection({
                     }
                     className={`min-w-[44px] min-h-[44px] rounded-lg border font-mono text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-sky-600 ${
                       isSameSub
-                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700'
+                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-500 border-slate-200 dark:border-slate-700'
                         : `${style.bg} ${style.text} ${style.border} hover:brightness-95 dark:hover:brightness-110`
                     }`}
                     aria-label={

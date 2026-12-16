@@ -500,7 +500,7 @@ export function MutationQuizSection({ onLoadInLab }: MutationQuizSectionProps) {
                   cardClasses = 'bg-red-50 dark:bg-red-950/50 text-red-950 dark:text-red-100 border-red-400 dark:border-red-700';
                 } else {
                   cardClasses =
-                    'bg-slate-50/70 dark:bg-slate-950/50 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800';
+                    'bg-slate-50/70 dark:bg-slate-950/50 text-slate-600 dark:text-slate-500 border-slate-200 dark:border-slate-800';
                 }
               }
 

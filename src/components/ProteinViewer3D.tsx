@@ -974,11 +974,17 @@ export default function ProteinViewer3D({
     }
   }, [resetSignal]);
 
+  const chainAriaLabel =
+    aminoAcids.length > 0
+      ? `Protein chain with ${aminoAcids.length} ${aminoAcids.length === 1 ? 'amino acid' : 'amino acids'}: ${aminoAcids.map((item) => item.entry.three).join(', ')}`
+      : 'Protein chain with 0 amino acids';
+
   return (
     <div
       ref={mountRef}
+      role="img"
       className={`w-full ${compact ? 'h-[260px] sm:h-[300px]' : 'h-[300px] sm:h-[360px]'}`}
-      aria-label="Interactive 3D amino-acid bead chain"
+      aria-label={chainAriaLabel}
     />
   );
 }

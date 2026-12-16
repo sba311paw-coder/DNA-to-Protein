@@ -199,7 +199,7 @@ export function AminoAcidPkaTable({
                             {entry.pkaR.toFixed(1)}
                           </span>
                         ) : (
-                          <span className="text-slate-400 dark:text-slate-500">—</span>
+                          <span className="text-slate-500 dark:text-slate-500">—</span>
                         )}
                       </dd>
                     </div>
@@ -304,7 +304,7 @@ export function AminoAcidPkaTable({
                             {entry.pkaR.toFixed(1)}
                           </span>
                         ) : (
-                          <span className="text-slate-400 dark:text-slate-500">—</span>
+                          <span className="text-slate-500 dark:text-slate-500">—</span>
                         )}
                       </td>
                       <td className="py-3 px-3 font-mono text-right text-slate-700 dark:text-slate-300 tabular-nums">

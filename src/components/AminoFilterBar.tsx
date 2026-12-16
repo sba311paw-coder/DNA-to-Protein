@@ -98,7 +98,7 @@ export function AminoFilterBar({
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
             placeholder="Search amino acid, 1-letter code, or codon (e.g. Glu, E, GAG, stop)"
-            className="w-full min-h-[44px] pl-9 pr-12 py-2 text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-sky-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-sky-600/20"
+            className="w-full min-h-[44px] pl-9 pr-12 py-2 text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-sky-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-sky-600/20 focus-visible:ring-2 focus-visible:ring-sky-600"
           />
           {query.length > 0 && (
             <button

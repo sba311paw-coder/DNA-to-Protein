@@ -326,11 +326,11 @@ export function RestrictionSitesPanel({
               {/* Double-stranded cleavage diagram */}
               <div className="rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2.5 font-mono text-xs sm:text-sm space-y-1.5 overflow-x-auto">
                 <div className="flex items-center gap-1 whitespace-nowrap">
-                  <span className="text-slate-400 dark:text-slate-500 select-none w-6">
+                  <span className="text-slate-500 dark:text-slate-500 select-none w-6">
                     5&prime;
                   </span>
                   {duplexView.hasLeftEllipsis && (
-                    <span className="text-slate-400 dark:text-slate-500">…</span>
+                    <span className="text-slate-500 dark:text-slate-500">…</span>
                   )}
                   <span className="text-slate-500 dark:text-slate-400">
                     {duplexView.topFlankLeft}
@@ -351,19 +351,19 @@ export function RestrictionSitesPanel({
                     {duplexView.topFlankRight}
                   </span>
                   {duplexView.hasRightEllipsis && (
-                    <span className="text-slate-400 dark:text-slate-500">…</span>
+                    <span className="text-slate-500 dark:text-slate-500">…</span>
                   )}
-                  <span className="text-slate-400 dark:text-slate-500 select-none ml-1">
+                  <span className="text-slate-500 dark:text-slate-500 select-none ml-1">
                     3&prime;
                   </span>
                 </div>
 
                 <div className="flex items-center gap-1 whitespace-nowrap">
-                  <span className="text-slate-400 dark:text-slate-500 select-none w-6">
+                  <span className="text-slate-500 dark:text-slate-500 select-none w-6">
                     3&prime;
                   </span>
                   {duplexView.hasLeftEllipsis && (
-                    <span className="text-slate-400 dark:text-slate-500">…</span>
+                    <span className="text-slate-500 dark:text-slate-500">…</span>
                   )}
                   <span className="text-slate-500 dark:text-slate-400">
                     {duplexView.bottomFlankLeft}
@@ -384,9 +384,9 @@ export function RestrictionSitesPanel({
                     {duplexView.bottomFlankRight}
                   </span>
                   {duplexView.hasRightEllipsis && (
-                    <span className="text-slate-400 dark:text-slate-500">…</span>
+                    <span className="text-slate-500 dark:text-slate-500">…</span>
                   )}
-                  <span className="text-slate-400 dark:text-slate-500 select-none ml-1">
+                  <span className="text-slate-500 dark:text-slate-500 select-none ml-1">
                     5&prime;
                   </span>
                 </div>

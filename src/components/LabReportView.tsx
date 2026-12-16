@@ -216,7 +216,7 @@ export function LabReportView({
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
                   placeholder="Optional name"
-                  className="flex-1 min-h-[44px] px-2 py-1 text-sm text-slate-900 border-b border-slate-300 focus:border-sky-600 focus:outline-none print:placeholder:text-transparent"
+                  className="flex-1 min-h-[44px] px-2 py-1 text-sm text-slate-900 rounded border-b border-slate-300 focus:border-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 print:placeholder:text-transparent"
                 />
               </label>
               <label className="flex items-center gap-2">
@@ -228,7 +228,7 @@ export function LabReportView({
                   value={classPeriod}
                   onChange={(e) => setClassPeriod(e.target.value)}
                   placeholder="Optional class"
-                  className="flex-1 min-h-[44px] px-2 py-1 text-sm text-slate-900 border-b border-slate-300 focus:border-sky-600 focus:outline-none print:placeholder:text-transparent"
+                  className="flex-1 min-h-[44px] px-2 py-1 text-sm text-slate-900 rounded border-b border-slate-300 focus:border-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 print:placeholder:text-transparent"
                 />
               </label>
             </div>

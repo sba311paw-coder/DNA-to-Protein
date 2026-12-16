@@ -38,6 +38,7 @@ import { BiologyGlossary } from './components/BiologyGlossary.tsx';
 import { CentralDogmaCellMap } from './components/CentralDogmaCellMap.tsx';
 import { GcContentMeter } from './components/GcContentMeter.tsx';
 import { LabReportView } from './components/LabReportView.tsx';
+import { LearnFirstPanel } from './components/LearnFirstPanel.tsx';
 import { MutationQuizSection } from './components/MutationQuizSection.tsx';
 import { MutationSection } from './components/MutationSection.tsx';
 import { PracticeMissions } from './components/PracticeMissions.tsx';
@@ -533,6 +534,12 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-200">
+      <a
+        href="#input"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 inline-flex items-center min-h-[44px] px-4 py-2 rounded-lg bg-sky-700 text-white text-sm font-semibold shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
+      >
+        Skip to the lab
+      </a>
       {/* Main app shell (hidden during print when Lab Report modal is open) */}
       <div className={`flex-1 flex flex-col ${showLabReport ? 'print:hidden' : ''}`}>
       {/* Top Bar: strict 3-zone single-row contract */}
@@ -640,7 +647,7 @@ export default function App() {
                   {translation.hasStartCodon ? (
                     <>
                       {translation.startIndex > 0 && (
-                        <span className="text-slate-400 dark:text-slate-500">
+                        <span className="text-slate-500 dark:text-slate-500">
                           {translation.dna.slice(0, translation.startIndex)}
                         </span>
                       )}
@@ -669,7 +676,7 @@ export default function App() {
                   {translation.hasStartCodon ? (
                     <>
                       {translation.startIndex > 0 && (
-                        <span className="text-slate-400 dark:text-slate-500">
+                        <span className="text-slate-500 dark:text-slate-500">
                           {translation.mrna.slice(0, translation.startIndex)}
                         </span>
                       )}
@@ -708,6 +715,7 @@ export default function App() {
               </div>
             </div>
           )}
+          <LearnFirstPanel />
           {translation && (
             <CentralDogmaCellMap
               dnaLength={translation.dna.length}
@@ -817,7 +825,7 @@ export default function App() {
                   placeholder="Example: ATGGCCTAA"
                   aria-invalid={!validation.valid}
                   aria-describedby="dna-input-help"
-                  className={`flex-1 min-h-[48px] px-3.5 py-2.5 font-mono text-base tracking-wider rounded-lg border bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 ${
+                  className={`flex-1 min-h-[48px] px-3.5 py-2.5 font-mono text-base tracking-wider rounded-lg border bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus-visible:ring-2 focus-visible:ring-sky-600 ${
                     validation.valid
                       ? 'border-slate-300 dark:border-slate-700 focus:border-sky-600 dark:focus:border-sky-500 focus:ring-sky-600/20'
                       : 'border-red-500 focus:border-red-600 focus:ring-red-600/20'
@@ -917,7 +925,7 @@ export default function App() {
                       {translation.startIndex > 0 && (
                         <span
                           title="5' UTR bases before the start codon (skipped during translation)"
-                          className="text-slate-400 dark:text-slate-500"
+                          className="text-slate-500 dark:text-slate-500"
                         >
                           {translation.dna.slice(0, translation.startIndex)}
                         </span>
@@ -964,7 +972,7 @@ export default function App() {
                   {translation.hasStartCodon ? (
                     <>
                       {translation.startIndex > 0 && (
-                        <span className="text-slate-400 dark:text-slate-500">
+                        <span className="text-slate-500 dark:text-slate-500">
                           {templatePreview.slice(0, translation.startIndex)}
                         </span>
                       )}
@@ -1292,13 +1300,13 @@ export default function App() {
                               return (
                                 <span key={`${item.codonIndex}-${idx}`}>
                                   {idx > 0 && (
-                                    <span className="text-slate-400 dark:text-slate-500">-</span>
+                                    <span className="text-slate-500 dark:text-slate-500">-</span>
                                   )}
                                   <span
                                     className={
                                       isMatch
                                         ? 'bg-sky-100 dark:bg-sky-900/80 text-sky-950 dark:text-sky-100 px-1 py-0.5 rounded border border-sky-400 font-bold'
-                                        : 'text-slate-400 dark:text-slate-500'
+                                        : 'text-slate-500 dark:text-slate-500'
                                     }
                                   >
                                     {item.entry.three}
@@ -1330,7 +1338,7 @@ export default function App() {
                                   className={
                                     isMatch
                                       ? 'inline-block bg-sky-100 dark:bg-sky-900/80 text-sky-950 dark:text-sky-100 px-0.5 rounded font-bold ring-1 ring-sky-400'
-                                      : 'text-slate-400 dark:text-slate-500'
+                                      : 'text-slate-500 dark:text-slate-500'
                                   }
                                 >
                                   {item.entry.one}
@@ -1706,12 +1714,12 @@ export default function App() {
                             >
                               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800 pb-1">
                                 <span>Starts with {first}</span>
-                                <span className="font-mono font-normal text-slate-400 dark:text-slate-500 tabular-nums">
+                                <span className="font-mono font-normal text-slate-500 dark:text-slate-500 tabular-nums">
                                   {matchingKeys.length}
                                 </span>
                               </div>
                               {matchingKeys.length === 0 ? (
-                                <p className="text-xs text-slate-400 dark:text-slate-500 py-2">
+                                <p className="text-xs text-slate-500 dark:text-slate-500 py-2">
                                   No matches
                                 </p>
                               ) : (

@@ -339,7 +339,7 @@ export function TrnaMatchingView({
               <div className="grid grid-cols-[50px_1fr_18px] sm:grid-cols-[64px_1fr_24px] items-center gap-1.5 sm:gap-2">
                 <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 leading-tight">
                   tRNA
-                  <span className="block font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                  <span className="block font-mono text-[10px] text-slate-500 dark:text-slate-500">
                     3&prime; &rarr; 5&prime;
                   </span>
                 </span>
@@ -378,14 +378,14 @@ export function TrnaMatchingView({
                         aria-label={`tRNA anticodon position ${pos + 1}${isFilled ? `: ${displayBase}` : ': empty'}`}
                         className={`min-h-[44px] min-w-[44px] rounded-lg border-2 font-mono text-base font-bold flex items-center justify-center transition-all ${
                           isStop
-                            ? 'bg-red-50/70 dark:bg-red-950/50 border-red-200 dark:border-red-800 text-red-400 cursor-default'
+                            ? 'bg-red-50/70 dark:bg-red-950/50 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 cursor-default'
                             : isFilled && baseStyle
                               ? `${baseStyle.bg} ${baseStyle.text} ${baseStyle.border} ${
                                   isSlotFocused ? 'ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-slate-900' : ''
                                 }`
                               : isSlotFocused
                                 ? 'bg-sky-50 dark:bg-sky-950/70 border-sky-500 text-sky-700 dark:text-sky-300 ring-2 ring-sky-400/40'
-                                : 'bg-slate-50 dark:bg-slate-800 border-dashed border-slate-300 dark:border-slate-700 text-slate-400 hover:border-slate-400 dark:hover:border-slate-500'
+                                : 'bg-slate-50 dark:bg-slate-800 border-dashed border-slate-300 dark:border-slate-700 text-slate-600 hover:border-slate-400 dark:hover:border-slate-500'
                         }`}
                       >
                         {displayBase ?? '?'}
@@ -394,7 +394,7 @@ export function TrnaMatchingView({
                   })}
                 </div>
 
-                <span className="font-mono text-[11px] font-semibold text-slate-400 dark:text-slate-500 text-right">
+                <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-500 text-right">
                   5&prime;
                 </span>
               </div>
@@ -455,7 +455,7 @@ export function TrnaMatchingView({
                             </span>
                           </>
                         ) : (
-                          <div className="flex flex-col items-center justify-center h-9 text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                          <div className="flex flex-col items-center justify-center h-9 text-[10px] font-mono text-slate-500 dark:text-slate-500">
                             <span>···</span>
                             <span>waiting</span>
                           </div>
@@ -498,7 +498,7 @@ export function TrnaMatchingView({
                           className={`text-[10px] font-mono mt-1 ${
                             isWobble
                               ? 'text-sky-800 dark:text-sky-300 font-semibold'
-                              : 'text-slate-400 dark:text-slate-500'
+                              : 'text-slate-500 dark:text-slate-500'
                           }`}
                         >
                           {isWobble ? 'Pos 3 (wobble)' : `Pos ${pos + 1}`}

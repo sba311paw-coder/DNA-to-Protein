@@ -340,7 +340,7 @@ export function TranscriptionSection({
                         : isStopFirst
                           ? 'text-red-700 dark:text-red-400'
                           : isBeforeStart && idx === 0
-                            ? 'text-slate-400 dark:text-slate-500'
+                            ? 'text-slate-500 dark:text-slate-500'
                             : 'text-transparent select-none'
                   }`}
                 >
@@ -379,7 +379,7 @@ export function TranscriptionSection({
                         ? 'text-sky-900 dark:text-sky-200 font-bold'
                         : inStartCodon
                           ? 'text-emerald-800 dark:text-emerald-300 font-semibold'
-                          : 'text-slate-400 dark:text-slate-500'
+                          : 'text-slate-500 dark:text-slate-500'
                     }`}
                   >
                     {idx + 1}
@@ -465,7 +465,7 @@ export function TranscriptionSection({
                                     : ''
                                 }`
                           }`
-                        : 'bg-white dark:bg-slate-900 text-slate-300 dark:text-slate-600 border-dashed border-slate-300 dark:border-slate-700 opacity-65 scale-90'
+                        : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-600 border-dashed border-slate-300 dark:border-slate-700 opacity-65 scale-90'
                     }`}
                   >
                     {isRevealed ? mrnaBase : '–'}
@@ -530,7 +530,7 @@ export function TranscriptionSection({
                                   isStartOpen ? 'pl-1 rounded-l border-l' : ''
                                 } ${isStartClose ? 'pr-1 rounded-r border-r' : ''}`
                               : beforeStart
-                                ? 'text-slate-400 dark:text-slate-500'
+                                ? 'text-slate-500 dark:text-slate-500'
                                 : ''
                       }`}
                     >

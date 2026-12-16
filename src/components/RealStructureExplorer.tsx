@@ -644,7 +644,7 @@ export function RealStructureExplorer({
                   ? '4-character PDB ID (e.g., 1GFL, 1UBQ, 4OO8)'
                   : 'UniProt ID (e.g., P68871, P04637, P13569)'
               }
-              className="flex-1 min-h-[44px] px-3.5 py-2 font-mono text-sm uppercase rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:normal-case placeholder:font-sans placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-600/20 focus:border-sky-600"
+              className="flex-1 min-h-[44px] px-3.5 py-2 font-mono text-sm uppercase rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:normal-case placeholder:font-sans placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-600/20 focus:border-sky-600 focus-visible:ring-2 focus-visible:ring-sky-600"
             />
             <button
               type="submit"

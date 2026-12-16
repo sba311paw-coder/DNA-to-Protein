@@ -55,7 +55,7 @@ export function PurinePyrimidineChart({ stats }: PurinePyrimidineChartProps) {
           <span className="font-mono font-bold text-indigo-800 dark:text-indigo-300 tabular-nums">
             {purinePercent.toFixed(1)}%
           </span>
-          <span className="text-slate-400 dark:text-slate-500">/</span>
+          <span className="text-slate-500 dark:text-slate-500">/</span>
           <span className="font-mono font-bold text-rose-700 dark:text-rose-300 tabular-nums">
             {pyrimidinePercent.toFixed(1)}%
           </span>
@@ -87,7 +87,7 @@ export function PurinePyrimidineChart({ stats }: PurinePyrimidineChartProps) {
       {/* Inline 5'->3' Composition Sparkline + Base Breakdown */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-0.5">
         <div className="flex-1 min-w-0 rounded-md bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 px-2 py-1">
-          <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 dark:text-slate-400 mb-0.5">
+          <div className="flex items-center justify-between text-[10px] font-mono text-slate-600 dark:text-slate-400 mb-0.5">
             <span>5&prime; local purine %</span>
             <span>50% line</span>
             <span>3&prime;</span>
