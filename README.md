@@ -73,7 +73,7 @@ Each one has an offline backup: if a site can't be reached, the lab shows a buil
 
 ## Tests (`src/biology.test.ts` and `src/geneticCode.test.ts`)
 
-25 automatic tests and a separate genetic code check run before every update goes live. The genetic code check confirms all 64 codons, that transcription only turns T into U, and that every codon translates correctly from start to end. The tests cover the full genetic code, start codon and stop codon changes, the 10,000-base limit, the sickle cell alert, GC content, tRNA pairing, codon search, the pKa table, the mutation quiz, protein properties, restriction enzyme sites, the 3D structure catalog and RNA folding. Ten of them are the core DNA-to-protein cases:
+27 automatic tests and a separate genetic code check run before every update goes live. The genetic code check confirms all 64 codons, that transcription only turns T into U, and that every codon translates correctly from start to end. The tests cover the full genetic code, start codon and stop codon changes, the 10,000-base limit, the sickle cell alert, GC content, tRNA pairing, codon search, the pKa table, the mutation quiz, protein properties, restriction enzyme sites, the 3D structure catalog and RNA folding. Ten of them are the core DNA-to-protein cases:
 
 1. `ATGGCCTAA` → mRNA `AUG GCC UAA` → `Met-Ala`, then stop.
 2. `ATGTTTGGGTGA` → `AUG UUU GGG UGA` → `Met-Phe-Gly`, then stop.
