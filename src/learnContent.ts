@@ -37,3 +37,54 @@ export const LEARN_FIRST_CONTENT: LearnFirstContent = {
   glossaryLinkLabel: 'Look up more words in the Glossary',
   glossaryHref: '#glossary',
 };
+
+export interface WatchAnimationLink {
+  title: string;
+  url: string;
+  sourceAndLength: string;
+  description: string;
+}
+
+export interface WatchItHappenContent {
+  summary: string;
+  intro: string;
+  links: WatchAnimationLink[];
+}
+
+export const WATCH_IT_HAPPEN_CONTENT: WatchItHappenContent = {
+  summary: 'Watch it happen: free animations (opens other websites)',
+  intro:
+    "Short videos and an activity from trusted science education sites. They open in a new tab, so you won't lose your place in the lab. Some school networks may block them.",
+  links: [
+    {
+      title: 'Transcription (Basic)',
+      url: 'https://dnalc.cshl.edu/resources/3d/12-transcription-basic.html',
+      sourceAndLength: 'CSHL DNA Learning Center · 1 min 52 sec',
+      description: 'Watch a gene get copied from DNA into mRNA.',
+    },
+    {
+      title: 'Translation (Basic)',
+      url: 'https://dnalc.cshl.edu/resources/3d/15-translation-basic.html',
+      sourceAndLength: 'CSHL DNA Learning Center · 2 min 4 sec',
+      description: 'Watch a ribosome read mRNA and build a protein.',
+    },
+    {
+      title: 'Basepairing',
+      url: 'https://dnalc.cshl.edu/resources/3d/25-basepairing.html',
+      sourceAndLength: 'CSHL DNA Learning Center',
+      description: 'See how A pairs with T and G pairs with C.',
+    },
+    {
+      title: 'Sickle Cell',
+      url: 'https://dnalc.cshl.edu/resources/3d/17-sickle-cell.html',
+      sourceAndLength: 'CSHL DNA Learning Center · 1 min 30 sec',
+      description: 'See how one letter change makes hemoglobin form long fibers.',
+    },
+    {
+      title: 'Transcribe and Translate a Gene',
+      url: 'https://learn.genetics.utah.edu/content/basics/transcribe',
+      sourceAndLength: 'University of Utah, Learn.Genetics · interactive',
+      description: 'Do the steps yourself. May not work well in Firefox.',
+    },
+  ],
+};

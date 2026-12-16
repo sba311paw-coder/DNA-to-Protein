@@ -39,6 +39,7 @@ import { CentralDogmaCellMap } from './components/CentralDogmaCellMap.tsx';
 import { GcContentMeter } from './components/GcContentMeter.tsx';
 import { LabReportView } from './components/LabReportView.tsx';
 import { LearnFirstPanel } from './components/LearnFirstPanel.tsx';
+import { WatchItHappenPanel } from './components/WatchItHappenPanel.tsx';
 import { MutationQuizSection } from './components/MutationQuizSection.tsx';
 import { MutationSection } from './components/MutationSection.tsx';
 import { PracticeMissions } from './components/PracticeMissions.tsx';
@@ -716,6 +717,7 @@ export default function App() {
             </div>
           )}
           <LearnFirstPanel />
+          <WatchItHappenPanel />
           {translation && (
             <CentralDogmaCellMap
               dnaLength={translation.dna.length}
